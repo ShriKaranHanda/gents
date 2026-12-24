@@ -1,4 +1,4 @@
-// <pilot-light src="https://your-relay"></pilot-light>
+// <head-count src="https://your-relay"></head-count>
 import { heat, nameOf, short, totals } from './heat.js'
 
 const HERE = new URL('.', import.meta.url).origin
@@ -25,7 +25,7 @@ const css = `
 .dots.idle i { background:none; border:1.5px solid var(--soft); animation:none; opacity:.6; }
 @keyframes breathe { 50% { opacity:.35; } }
 @keyframes arrive { from { transform:scale(0); } }
-.total { margin-top:14px; font-size:min(70px,12.1cqi); line-height:1.05; font-weight:600; letter-spacing:-.035em; white-space:nowrap; font-family:var(--pilotlight-display,inherit); }
+.total { margin-top:14px; font-size:min(70px,12.1cqi); line-height:1.05; font-weight:600; letter-spacing:-.035em; white-space:nowrap; font-family:var(--headcount-display,inherit); }
 .soft { color:var(--soft); }
 .caption { margin-top:6px; min-height:1.4em; }
 .map { display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,auto); grid-auto-columns:1fr; gap:min(4px,.8cqi); margin-top:32px; touch-action:pan-y; cursor:default; }
@@ -58,7 +58,7 @@ const html = `<style>${css}</style>
   <span class="off" id="say" aria-live="polite"></span>
 </section>`
 
-class PilotLight extends HTMLElement {
+class HeadCount extends HTMLElement {
   #state; #skew = 0; #sums; #map; #tool; #picked = null; #weeks; #lost = 0
   #shown = 0; #from = 0; #to = 0; #began = 0; #stops = []
 
@@ -218,4 +218,4 @@ class PilotLight extends HTMLElement {
   }
 }
 
-customElements.get('pilot-light') ?? customElements.define('pilot-light', PilotLight)
+customElements.get('head-count') ?? customElements.define('head-count', HeadCount)

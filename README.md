@@ -1,4 +1,4 @@
-# Pilotlight
+# Headcount
 
 A live widget for your website that shows how much AI you use.
 
@@ -6,18 +6,18 @@ A live widget for your website that shows how much AI you use.
 - **Every token you've used**, climbing while you work.
 - **A heat map of your days.** Move over it and the headline becomes that day. Tap a tool to see it alone.
 
-Nothing runs in the background. Claude Code and Codex can already report their own usage, so Pilotlight points them at a small relay on your Cloudflare account and adds up what they say.
+Nothing runs in the background. Claude Code and Codex can already report their own usage, so Headcount points them at a small relay on your Cloudflare account and adds up what they say.
 
 ## Set it up
 
 Tell your agent:
 
-> Clone github.com/ShriKaranHanda/pilotlight, follow its README to set it up, and add the widget to my site.
+> Clone github.com/ShriKaranHanda/headcount, follow its README to set it up, and add the widget to my site.
 
 Or do it yourself. You need Node 22 or later and a Cloudflare account; the free plan is enough for a personal site.
 
 ```sh
-git clone https://github.com/ShriKaranHanda/pilotlight && cd pilotlight
+git clone https://github.com/ShriKaranHanda/headcount && cd headcount
 npm ci
 npm run setup
 ```
@@ -25,8 +25,8 @@ npm run setup
 That puts up the relay, sends the token history already on your computer, connects Claude Code and Codex, and prints the two lines to paste into your page:
 
 ```html
-<script type="module" src="https://pilotlight.you.workers.dev/pilotlight.js"></script>
-<pilot-light></pilot-light>
+<script type="module" src="https://headcount.you.workers.dev/headcount.js"></script>
+<head-count></head-count>
 ```
 
 If Cloudflare asks you to sign in, run `npx wrangler login` once, in this folder. Agents: a person has to approve that in their browser.
@@ -34,17 +34,17 @@ If Cloudflare asks you to sign in, run `npx wrangler login` once, in this folder
 Sessions you start afterwards will show. Setup is safe to run again: it updates the relay and sends any history it's missing.
 
 - **Claude's cloud sessions:** setup also prints a few variables to add to your cloud environment at claude.ai/code. Anyone who can use that environment can read them, so only do this in one that's yours alone.
-- **Another computer:** run `PILOTLIGHT_KEY=... npm run setup -- join https://pilotlight.you.workers.dev`. The key is in `~/.pilotlight/config.json` on the first.
+- **Another computer:** run `HEADCOUNT_KEY=... npm run setup -- join https://headcount.you.workers.dev`. The key is in `~/.headcount/config.json` on the first.
 - **Undo:** `npm run setup -- undo`.
 
-For a GitHub README, use the image: `![AI usage](https://pilotlight.you.workers.dev/card.svg)`.
+For a GitHub README, use the image: `![AI usage](https://headcount.you.workers.dev/card.svg)`.
 
 ## Make it yours
 
 ```css
-pilot-light {
+head-count {
   --accent: #1318db; /* the dots and the heat map */
-  --pilotlight-display: Georgia, serif; /* the big number */
+  --headcount-display: Georgia, serif; /* the big number */
 }
 ```
 
@@ -56,7 +56,7 @@ Claude Code and Codex send their telemetry straight to your relay, not to us. It
 
 Your page and `/state` are public. Anyone can see each day's total per tool, and how many agents are working at this moment, which also shows roughly when you're at work. To blur that, run `npm run setup -- delay 60`, and everything public runs an hour behind.
 
-The key that lets your tools report is stored in `~/.pilotlight/config.json` and in the Claude Code and Codex settings files. Someone who gets it can't read anything, but can add false numbers. If that happens:
+The key that lets your tools report is stored in `~/.headcount/config.json` and in the Claude Code and Codex settings files. Someone who gets it can't read anything, but can add false numbers. If that happens:
 
 ```sh
 npm run setup -- new-key          # the old key stops working

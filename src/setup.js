@@ -13,7 +13,7 @@ import { countTokens } from './counts.js'
 // The exact version in package-lock.json, not whatever is newest today.
 const bin = join(dirname(createRequire(import.meta.url).resolve('wrangler/package.json')), 'bin/wrangler.js')
 const relay = join(dirname(fileURLToPath(import.meta.url)), '../relay')
-const home = process.env.PILOTLIGHT_HOME || join(homedir(), '.pilotlight')
+const home = process.env.HEADCOUNT_HOME || join(homedir(), '.headcount')
 const file = join(home, 'config.json')
 const [command, given, day] = process.argv.slice(2)
 
@@ -26,7 +26,7 @@ function wrangler(args, input) {
 async function main() {
   if (command === 'undo') {
     disconnect()
-    console.log('Claude Code and Codex no longer report. Your page keeps the numbers it has. To remove those too, delete the "pilotlight" Worker in Cloudflare.')
+    console.log('Claude Code and Codex no longer report. Your page keeps the numbers it has. To remove those too, delete the "headcount" Worker in Cloudflare.')
     return
   }
   const c = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
@@ -61,8 +61,8 @@ async function main() {
   c.source ??= 'computer-' + randomBytes(4).toString('hex')
   if (command === 'join') {
     c.url = new URL(given).origin
-    c.key = process.env.PILOTLIGHT_KEY ?? c.key
-    if (!c.key) throw new Error(`Set PILOTLIGHT_KEY to the key in ${file} on your first computer.`)
+    c.key = process.env.HEADCOUNT_KEY ?? c.key
+    if (!c.key) throw new Error(`Set HEADCOUNT_KEY to the key in ${file} on your first computer.`)
   } else {
     if (!c.key || command === 'new-key') c.key = randomBytes(32).toString('hex')
     console.log('1/3  Putting your relay on Cloudflare')
@@ -94,8 +94,8 @@ async function main() {
   console.log(`
 ${command === 'new-key' ? 'The old key no longer works. Sessions that are already open need a restart to report again.\n\n' : ''}Paste this into your page:
 
-  <script type="module" src="${c.url}/pilotlight.js"></script>
-  <pilot-light></pilot-light>
+  <script type="module" src="${c.url}/headcount.js"></script>
+  <head-count></head-count>
 
 To count Claude's cloud sessions too, open the cloud environment's settings at claude.ai/code,
 allow the domain ${new URL(c.url).host}, and add these variables:

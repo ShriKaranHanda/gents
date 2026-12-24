@@ -1,5 +1,5 @@
 {
-  "name": "pilotlight",
+  "name": "headcount",
   "main": "src/index.js",
   "compatibility_date": "2026-09-03",
   "assets": { "directory": "../widget" },
