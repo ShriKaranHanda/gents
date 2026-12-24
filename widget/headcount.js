@@ -23,9 +23,9 @@ const css = `
   display:block; text-align:var(--align); font-variant-numeric:tabular-nums; }
 * { box-sizing:border-box; margin:0; }
 .top { display:flex; justify-content:space-between; align-items:flex-start; gap:.3em 1em; }
-.top.stacked { flex-direction:column-reverse; align-items:var(--align); }
-.brand { flex:none; height:1lh; display:flex; align-items:center; }
-.brand svg { display:block; height:0.73em; fill:currentColor; }
+.top.wide { justify-content:var(--align); }
+.brand { flex:none; height:1lh; display:flex; align-items:center; justify-content:var(--align); }
+.brand svg { display:block; height:max(.6em,9px); fill:currentColor; }
 .now { display:flex; align-items:center; justify-content:var(--align); flex-wrap:wrap; gap:.3em .6em; }
 .dots { display:flex; justify-content:var(--align); flex-wrap:wrap; gap:.3em; }
 .dots i { width:.6em; height:.6em; border-radius:50%; background:var(--dot,var(--accent)); animation:breathe var(--t) ease-in-out infinite, arrive .5s cubic-bezier(.2,1.6,.4,1); }
@@ -59,7 +59,7 @@ const html = `<style>${css}</style>
 <section aria-label="AI usage">
   <div class="top">
     <p class="now" part="agents"><span class="dots" aria-hidden="true"></span><span id="agents"></span></p>
-    <span class="brand" part="brand"><svg viewBox="0 0 ${brand.width} ${brand.height}" role="img" aria-label="Headcount"><path d="${brand.d}"/></svg></span>
+    <span class="brand"><svg viewBox="0 0 ${brand.width} ${brand.height}" role="img" aria-label="Headcount"><path d="${brand.d}"/></svg></span>
   </div>
   <slot></slot>
   <p class="soft" id="caption" part="caption"></p>
@@ -145,8 +145,11 @@ class HeadCount extends HTMLElement {
       this.#to = this.#sums.all
       this.#began = performance.now()
     }
-    // The name sits in the corner, or on its own line when everything is centred.
-    this.$('.top').classList.toggle('stacked', !/^(|start|left)$/.test(getComputedStyle(this).getPropertyValue('--align').trim()))
+    // The name sits in the corner, or at the very end when everything is centred.
+    const top = this.$('.top'), corner = /^(|start|left)$/.test(getComputedStyle(this).getPropertyValue('--align').trim())
+    top.classList.toggle('wide', !corner)
+    const place = corner ? top : this.$('section'), name = this.$('.brand')
+    if (name.parentNode !== place) place.append(name)
     this.#now()
     this.#tools()
     this.#days()
