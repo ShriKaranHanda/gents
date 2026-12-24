@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gents</title>
+<meta name="description" content="A live widget for your website that shows your working agents, every token you've used and a heat map of your days, from Claude Code and Codex.">
+<meta property="og:title" content="gents: your AI use, live on your website">
+<meta property="og:image" content="https://{{site}}/images/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1318db">
+<link rel="alternate" type="text/markdown" href="setup.md" title="Setup steps for agents">
+<link rel="icon" href="images/icon.png">
+<link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="gents.js"></script>
+<script type="module" src="page.js"></script>
+</head>
+<body>
+
+<div class="wall hero">
+  <header>
+    <a class="name" href="https://github.com/ShriKaranHanda/gents" aria-label="gents on GitHub"><svg viewBox="0 0 2475 888" aria-hidden="true"><path d="{{logo}}"/></svg></a>
+    <nav><a href="setup.md">Setup steps</a><a class="star" href="https://github.com/ShriKaranHanda/gents"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2.600 2.300 4.700 5.200.750-3.750 3.650.880 5.150L10 14.400l-4.630 2.450.880-5.150L2.500 8.050l5.200-.750z"/></svg>Star<span> on GitHub</span></a></nav>
+  </header>
+  <main>
+    <div class="pitch">
+      <h1>Your AI use, live on your website</h1>
+      <p class="lead">Your working agents, every token, and a heat map of your days, from Claude Code and Codex.</p>
+      <button type="button" class="say"><span>Read https://{{site}} and add gents to my site.</span><svg viewBox="0 0 20 20" aria-hidden="true"><path class="sheets" d="M9.500 7h5A2.500 2.500 0 0 1 17 9.500v5a2.500 2.500 0 0 1-2.500 2.500h-5A2.500 2.500 0 0 1 7 14.500v-5A2.500 2.500 0 0 1 9.500 7ZM4.500 13A1.500 1.500 0 0 1 3 11.500V5a2 2 0 0 1 2-2h6.500A1.500 1.500 0 0 1 13 4.500"/><path class="tick" d="m4 10.500 4 4 8-9"/></svg></button>
+      <p class="hint" aria-live="polite">Paste it into Claude Code or Codex, on your own computer.</p>
+    </div>
+    <div class="stage">
+      <img class="dragon" src="images/dragon.webp" alt="" width="1000" height="1080">
+      <div class="card"><p>Demo numbers</p><a-gents src="none"></a-gents></div>
+      <img class="dragon front" src="images/dragon-front.webp" alt="" width="1000" height="1080">
+    </div>
+  </main>
+</div>
+
+<section class="steps">
+  <h2>What happens when you paste it</h2>
+  <ol>
+    <li><h3>It puts up a relay</h3><p>A small Worker on your own Cloudflare account. The free plan is enough. You sign in once, in your browser.</p></li>
+    <li><h3>It sends your history</h3><p>Dates, tool names and token counts, read from the logs already on your computer.</p></li>
+    <li><h3>It connects your tools</h3><p>Claude Code and Codex report their own usage from then on. Nothing runs in the background.</p></li>
+    <li><h3>It adds the widget</h3><p>Two files and one line on your site, matched to your colours and type.</p></li>
+  </ol>
+  <p><a href="setup.md">Read the exact steps your agent follows</a></p>
+</section>
+
+<section class="looks">
+  <h2>It looks like your site</h2>
+  <p class="lead">It takes its font, size and colour from the page around it. This is the same widget on three different sites.</p>
+  <div class="sites">
+    <div class="site journal"><p class="who">Field notes</p><a-gents src="none"></a-gents></div>
+    <div class="site terminal"><p class="who">~/now</p><a-gents src="none"></a-gents></div>
+    <div class="site poster"><p class="who">Studio</p><a-gents src="none"></a-gents></div>
+  </div>
+  <p class="quiet">Every number on this page is made up.</p>
+</section>
+
+<section class="privacy">
+  <h2>What it sends, and who sees it</h2>
+  <dl>
+    <div><dt>Your relay gets</dt><dd>Token counts, times, session ids, model and tool names, and your account email. It keeps the counts, times and ids, and drops the rest.</dd></div>
+    <div><dt>It never asks for</dt><dd>Prompts, replies, code or commands. Claude Code and Codex leave those out unless you turned them on yourself.</dd></div>
+    <div><dt>Visitors see</dt><dd>Each day’s total per tool, and how many agents are working now. That also shows roughly when you’re at work, so you can put it on a delay.</dd></div>
+  </dl>
+</section>
+
+<div class="wall close">
+  <h2>Put yours up</h2>
+  <button type="button" class="say"><span>Read https://{{site}} and add gents to my site.</span><svg viewBox="0 0 20 20" aria-hidden="true"><path class="sheets" d="M9.500 7h5A2.500 2.500 0 0 1 17 9.500v5a2.500 2.500 0 0 1-2.500 2.500h-5A2.500 2.500 0 0 1 7 14.500v-5A2.500 2.500 0 0 1 9.500 7ZM4.500 13A1.500 1.500 0 0 1 3 11.500V5a2 2 0 0 1 2-2h6.500A1.500 1.500 0 0 1 13 4.500"/><path class="tick" d="m4 10.500 4 4 8-9"/></svg></button>
+  <img src="images/dragon-swim.webp" alt="" width="1600" height="620" loading="lazy">
+  <footer><span>Free and open source, MIT</span><a href="setup.md">Setup steps</a><a class="star" href="https://github.com/ShriKaranHanda/gents"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2.600 2.300 4.700 5.200.750-3.750 3.650.880 5.150L10 14.400l-4.630 2.450.880-5.150L2.500 8.050l5.200-.750z"/></svg>Star<span> on GitHub</span></a></footer>
+</div>
+
+</body>
+</html>

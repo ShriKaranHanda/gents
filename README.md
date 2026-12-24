@@ -128,6 +128,6 @@ Public reads are limited per visitor and cached for a few seconds. A determined 
 
 ## Work on it
 
-`npm run demo` shows the widget with made-up numbers at http://localhost:4173. `npm test` runs the checks.
+`npm run demo` shows the widget with made-up numbers at http://localhost:4173. `npm run website` runs the website, which gives people a page and agents [the setup steps](website/public/setup.md) at the same address. `npm test` runs the checks.
 
 MIT

@@ -11,7 +11,8 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "setup": "node src/setup.js",
-    "demo": "node demo/serve.js"
+    "demo": "node demo/serve.js",
+    "website": "node website/build.js && wrangler dev -c website/wrangler.jsonc"
   },
   "dependencies": { "ccusage": "20.1.4", "wrangler": "4.177.0" }
 }
