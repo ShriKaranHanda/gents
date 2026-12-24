@@ -73,7 +73,7 @@ export class Site extends DurableObject {
   tokens(source, day, tool, change) {
     const [row] = this.sql('SELECT n FROM days WHERE source = ? AND day = ? AND tool = ?', source, day, tool)
     this.sql('INSERT OR REPLACE INTO days VALUES (?, ?, ?, ?)', source, day, tool, JSON.stringify(change(row && JSON.parse(row.n))))
-    this.sums = null
+    this.days = null
   }
 
   async hear(source, events) {
@@ -125,7 +125,7 @@ export class Site extends DurableObject {
     this.sql(`DELETE FROM days ${where}`, source, day)
     if (!day) this.sql(`DELETE FROM agents WHERE substr(id, 1, ?) = ?`, source.length + 1, source + '/')
     this.sql('DELETE FROM past')
-    this.sums = null
+    this.days = null
     await this.tell(null)
     return gone.map(g => ({ day: g.day, tool: g.tool, tokens: sum(JSON.parse(g.n)) }))
   }
@@ -151,8 +151,8 @@ export class Site extends DurableObject {
     const agents = this.sql('SELECT a FROM agents WHERE until > ?', now).map(r => JSON.parse(r.a))
       .sort((a, b) => a.tool.localeCompare(b.tool) || a.helper - b.helper)
       .slice(0, MOST).map(a => ({ tool: a.tool, helper: a.helper, pace: pace(a, now) }))
-    this.sums ??= combine(this.sql('SELECT day, tool, n FROM days'))
-    return { v: 3, now, at: now, today: this.day(now), agents, last: this.get('last') ?? null, ...this.sums }
+    this.days ??= combine(this.sql('SELECT day, tool, n FROM days'))
+    return { v: 4, now, at: now, today: this.day(now), agents, last: this.get('last') ?? null, days: this.days }
   }
 
   /** Send everyone the news, with only the days that changed. Null means send every day afresh. */

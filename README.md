@@ -5,7 +5,7 @@
 A live widget for your website that shows how much AI you use.
 
 - **One dot for every agent working right now**, breathing faster the more tokens it gets through.
-- **Every new token you've used**, climbing while you work, with the total including cache beside it.
+- **Every token you've used**, climbing while you work.
 - **A heat map of your days.** Move over it and the headline becomes that day. Tap a tool to see it alone.
 
 The numbers are self-reported: they come from your own tools, and nobody checks them. They show how much you use AI, not what you made with it, so please don't rank people by them.
@@ -53,14 +53,15 @@ For a GitHub README, use the image: `![AI usage](https://headcount.you.workers.d
 
 ## Make it yours
 
+It takes its looks from your page. Text is the size, font and colour of the text around it. The number is a real `h2`, so it matches your other headings. The heat map's squares are sized to your text, and it shows as many weeks as fit, up to a year. To adjust it:
+
 ```css
-head-count {
-  --accent: #1318db; /* the dots and the heat map */
-  --headcount-display: Georgia, serif; /* the big number */
-}
+head-count { zoom: 1.2; }              /* everything, 20% bigger */
+head-count h2 { font-size: 3rem; }     /* just the number */
+head-count { --accent: #1318db; }      /* the dots and the heat map */
 ```
 
-It has no box of its own. It takes your page's font and text colour, and follows its `color-scheme` for light and dark.
+If your CSS strips the style from headings, as Tailwind does, give the number a size yourself.
 
 ## What gets sent, and what's public
 
@@ -83,9 +84,9 @@ Public reads are limited per visitor and cached for a few seconds. A determined 
 
 ## How it counts
 
-- **Tokens** are input, output, cache writes and cache reads. Agents re-read their context on every step, so most of any total is cache reads. The headline and the heat map leave those out.
+- **Tokens** are input, output, cache writes and cache reads. Agents re-read their context on every step, so most of any total is cache reads.
 - **History** comes from the logs on your computer, counted once by [ccusage](https://github.com/ccusage/ccusage). That covers the 20 tools it reads, Gemini, Antigravity, Grok and Copilot among them. Live reporting covers Claude Code and Codex.
-- **Working** is worked out from what an agent did last. It stops about 20 seconds after its final answer. A long command keeps it going for up to 30 minutes.
+- **Working** is worked out from what an agent did last. It stops about 20 seconds after its final answer, or after a request fails. A long command keeps it going for up to 30 minutes.
 - **Subagents count,** each as one agent. A Claude agent also counts while it waits for its subagents. A Codex agent doesn't say it's waiting, so after 20 seconds only its subagents count until it carries on.
 - **Above 20,** the widget says "20+ agents", and the relay doesn't publish the exact number.
 - **When nothing is working,** the widget shows the most agents that last worked together, and how long ago.

@@ -15,33 +15,33 @@ function ago(ms) {
   return `${plural(Math.round(m / 1440), 'day')} ago`
 }
 
-// One accent does everything: the living dots and the four strengths of a day.
+// Everything is sized in ems of the page's own text, and the number is a real heading in the
+// page itself, so it takes whatever style the page gives its headings.
 const css = `
-:host { --accent:light-dark(#0071e3,#2997ff); --soft:light-dark(#6e6e73,#98989d); --empty:light-dark(#f0f0f3,#1f1f22);
-  display:block; container-type:inline-size; text-align:left; font-size:17px; line-height:1.4; font-variant-numeric:tabular-nums; }
+:host { --accent:light-dark(#0071e3,#2997ff); --soft:color-mix(in oklab,currentColor 66%,transparent); --empty:color-mix(in oklab,currentColor 7%,transparent);
+  display:block; text-align:start; font-variant-numeric:tabular-nums; }
 * { box-sizing:border-box; margin:0; }
-.now { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; min-height:24px; }
-.dots { display:flex; flex-wrap:wrap; gap:6px; }
-.dots i { width:12px; height:12px; border-radius:50%; background:var(--accent); animation:breathe var(--t) ease-in-out infinite, arrive .5s cubic-bezier(.2,1.6,.4,1); }
+.now { display:flex; align-items:center; flex-wrap:wrap; gap:.3em .6em; }
+.dots { display:flex; flex-wrap:wrap; gap:.3em; }
+.dots i { width:.6em; height:.6em; border-radius:50%; background:var(--accent); animation:breathe var(--t) ease-in-out infinite, arrive .5s cubic-bezier(.2,1.6,.4,1); }
 .dots.idle i { background:none; border:1.5px solid var(--soft); animation:none; opacity:.6; }
 @keyframes breathe { 50% { opacity:.35; } }
 @keyframes arrive { from { transform:scale(0); } }
-.total { margin-top:14px; font-size:min(70px,12.1cqi); line-height:1.05; font-weight:600; letter-spacing:-.035em; white-space:nowrap; font-family:var(--headcount-display,inherit); }
+::slotted(h2) { margin:0 !important; padding:0 !important; border:0 !important; white-space:nowrap; }
 .soft { color:var(--soft); }
-.caption { margin-top:6px; min-height:1.4em; }
-.map { display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,auto); grid-auto-columns:1fr; gap:min(4px,.8cqi); margin-top:32px; touch-action:pan-y; cursor:default; }
-.map i { aspect-ratio:1; border-radius:28%; background:var(--empty); transition:background .3s; }
+.map { --cell:.72em; --gap:.18em; display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,var(--cell)); grid-auto-columns:var(--cell); gap:var(--gap); margin-top:1em; touch-action:pan-y; cursor:default; }
+.map i { border-radius:28%; background:var(--empty); transition:background .3s; }
 .map .lx { opacity:.5; }
-.map .l1 { background:color-mix(in oklab,var(--accent) 22%,var(--empty)); }
-.map .l2 { background:color-mix(in oklab,var(--accent) 48%,var(--empty)); }
-.map .l3 { background:color-mix(in oklab,var(--accent) 74%,var(--empty)); }
+.map .l1 { background:color-mix(in oklab,var(--accent) 26%,var(--empty)); }
+.map .l2 { background:color-mix(in oklab,var(--accent) 50%,var(--empty)); }
+.map .l3 { background:color-mix(in oklab,var(--accent) 75%,var(--empty)); }
 .map .l4 { background:var(--accent); }
 .map .on { outline:2px solid currentColor; outline-offset:1px; }
-.months { position:relative; height:18px; margin-top:8px; font-size:13px; }
+.months { position:relative; height:1.5em; margin-top:.4em; font-size:.8em; line-height:1.5; }
 .months span { position:absolute; }
-.tools { display:flex; flex-wrap:wrap; gap:0 24px; margin-top:20px; }
-button { all:unset; cursor:pointer; padding:8px 0; color:var(--soft); transition:color .2s; }
-button b { font-weight:500; color:light-dark(#1d1d1f,#f5f5f7); }
+.tools { display:flex; flex-wrap:wrap; gap:0 1.4em; margin-top:.5em; }
+button { all:unset; cursor:pointer; padding:.3em 0; transition:opacity .2s; }
+button b { font-weight:500; }
 .tools.picked button:not([aria-pressed=true]) { opacity:.45; }
 button:focus-visible, .map:focus-visible { outline:2px solid var(--accent); outline-offset:4px; border-radius:4px; }
 .off { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
@@ -51,8 +51,8 @@ button:focus-visible, .map:focus-visible { outline:2px solid var(--accent); outl
 const html = `<style>${css}</style>
 <section aria-label="AI usage">
   <p class="now"><span class="dots" aria-hidden="true"></span><span id="agents"></span></p>
-  <p class="total" id="total"></p>
-  <p class="soft caption" id="caption"></p>
+  <slot></slot>
+  <p class="soft" id="caption"></p>
   <div class="map" tabindex="0" role="img"></div>
   <div class="months soft" aria-hidden="true"></div>
   <div class="tools" role="group" aria-label="Show one tool"></div>
@@ -60,13 +60,15 @@ const html = `<style>${css}</style>
 </section>`
 
 class HeadCount extends HTMLElement {
-  #state; #skew = 0; #sums; #map; #tool; #picked = null; #weeks; #lost = 0
+  #state; #skew = 0; #sums; #map; #tool; #picked = null; #weeks; #fitted; #lost = 0
   #shown = 0; #from = 0; #to = 0; #began = 0; #stops = []
 
   connectedCallback() {
     const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' })
     root.innerHTML = html
     this.$ = s => root.querySelector(s)
+    // It looks like a heading but changes all the time, so it isn't announced as one.
+    this.total = this.querySelector('h2') ?? this.appendChild(make('h2', { role: 'presentation' }))
     this.#weeks = null
     const map = this.$('.map')
     const point = e => {
@@ -83,9 +85,10 @@ class HeadCount extends HTMLElement {
       e.preventDefault()
       const last = this.#map.cells.length - 1
       this.#pick(Math.min(last, Math.max(0, this.#picked == null ? last : this.#picked + step)))
-      this.$('#say').textContent = `${this.$('#total').textContent} ${this.$('#caption').textContent}`
+      this.$('#say').textContent = `${this.total.textContent} ${this.$('#caption').textContent}`
     })
     const resized = new ResizeObserver(() => this.#state && this.#render())
+    document.fonts?.ready.then(() => { this.#fitted = null; if (this.#state) this.#render() })
     resized.observe(this)
     const clock = setInterval(() => this.#state && this.#now(), 15_000)
     const count = setInterval(() => this.#count(), 100)
@@ -122,9 +125,9 @@ class HeadCount extends HTMLElement {
   #render() {
     this.#sums = totals(this.#state)
     // The count climbs between two numbers that were both really reported, never past the last one.
-    if (this.#sums.fresh !== this.#to) {
-      this.#from = this.#to && this.#live() ? this.#shown : this.#sums.fresh
-      this.#to = this.#sums.fresh
+    if (this.#sums.all !== this.#to) {
+      this.#from = this.#to && this.#live() ? this.#shown : this.#sums.all
+      this.#to = this.#sums.all
       this.#began = performance.now()
     }
     this.#now()
@@ -154,11 +157,21 @@ class HeadCount extends HTMLElement {
   #headline() {
     const c = this.#map.cells[this.#picked], s = this.#sums, who = this.#tool ? `${nameOf(this.#tool)} ` : ''
     const n = c ? c.n : this.#tool ? s.tools[this.#tool] : this.#shown
-    this.$('#total').textContent = n.toLocaleString('en-US')
-    this.$('#caption').textContent = c ? `new ${who}tokens on ${date(c.day, { weekday: 'long', month: 'long', day: 'numeric' })}`
-      : !s.since ? 'new tokens'
-      : this.#tool ? `new ${who}tokens since ${date(s.first[this.#tool], { month: 'long', day: 'numeric' })}`
-      : `new tokens since ${date(s.since, { month: 'long', day: 'numeric' })}. ${short(s.all)} with cache. Self-reported.`
+    this.total.textContent = n.toLocaleString('en-US')
+    this.#fit()
+    this.$('#caption').textContent = c ? `${who}tokens on ${date(c.day, { weekday: 'long', month: 'long', day: 'numeric' })}`
+      : !s.since ? 'tokens'
+      : this.#tool ? `${who}tokens since ${date(s.first[this.#tool], { month: 'long', day: 'numeric' })}`
+      : `tokens since ${date(s.since, { month: 'long', day: 'numeric' })}. Self-reported.`
+  }
+
+  // A page with huge headings on a narrow screen: shrink the number until it fits.
+  #fit() {
+    const h = this.total, size = `${h.textContent.length}/${this.clientWidth}`
+    if (size === this.#fitted) return
+    this.#fitted = size
+    h.style.fontSize = ''
+    if (h.scrollWidth > h.clientWidth) h.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(h).fontSize) * h.clientWidth / h.scrollWidth)}px`
   }
 
   #count() {
@@ -177,7 +190,7 @@ class HeadCount extends HTMLElement {
     if (row.children.length !== tools.length) {
       row.replaceChildren(...tools.map(() => {
         const b = make('button', { onclick: () => { this.#tool = this.#tool === b.dataset.tool ? undefined : b.dataset.tool; this.#render() } })
-        b.append(make('b', {}), ' ', make('span', {}))
+        b.append(make('b', {}), ' ', make('span', { className: 'soft' }))
         return b
       }))
     }
@@ -192,21 +205,24 @@ class HeadCount extends HTMLElement {
   }
 
   #days() {
-    const map = this.#map = heat(this.#state, { tool: this.#tool, weeks: this.clientWidth < 430 ? 20 : undefined })
-    const box = this.$('.map'), id = map.cells[0].day + map.cells.length
+    // Squares keep to the size of the text, so the width decides how many weeks fit.
+    const box = this.$('.map'), em = parseFloat(getComputedStyle(box).fontSize)
+    const weeks = Math.min(53, Math.max(8, Math.floor((box.clientWidth / em + .18) / .9)))
+    const map = this.#map = heat(this.#state, { tool: this.#tool, weeks })
+    const id = map.cells[0].day + map.cells.length
     if (this.#weeks !== id) {
       this.#weeks = id
       this.#picked = null
       box.replaceChildren(...map.cells.map(() => make('i', {})))
       this.$('.months').replaceChildren(...map.months.map(m => {
         const span = make('span', { textContent: m.name })
-        span.style.left = `${m.week / map.weeks * 100}%`
+        span.style.left = `${m.week * .9 / .8}em`
         return span
       }))
     }
     map.cells.forEach((c, i) => { box.children[i].className = `l${c.level}${i === this.#picked ? ' on' : ''}` })
     const best = map.cells.reduce((a, b) => (b.n > a.n ? b : a))
-    box.setAttribute('aria-label', `New tokens per day. ${plural(map.cells.filter(c => c.n).length, 'active day')}, the biggest ${date(best.day, { month: 'long', day: 'numeric' })} with ${short(best.n)}. Use the arrow keys to read each day.`)
+    box.setAttribute('aria-label', `Tokens per day. ${plural(map.cells.filter(c => c.n).length, 'active day')}, the biggest ${date(best.day, { month: 'long', day: 'numeric' })} with ${short(best.n)}. Use the arrow keys to read each day.`)
   }
 
   #pick(i) {

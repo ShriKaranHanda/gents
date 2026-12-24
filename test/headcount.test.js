@@ -49,6 +49,20 @@ test('every subagent counts as an agent, in both tools', () => {
   assert.deepEqual([1, 20, 21].map(crowd), ['1 agent', '20 agents', '20+ agents'])
 })
 
+// Recorded from a refused Claude Code request and a signed-out Codex.
+test('a run that fails stops counting within seconds', () => {
+  const at = '2026-12-24T14:57:48.000Z', later = '2026-12-24T14:57:49.000Z'
+  const lines = [
+    { 'session.id': 's', 'event.name': 'user_prompt', 'event.timestamp': at },
+    { 'session.id': 's', 'event.name': 'api_error', 'event.timestamp': later, error: 'nope', status_code: '400' },
+    { 'conversation.id': 'c', 'event.name': 'codex.user_prompt', 'event.timestamp': at },
+    { 'conversation.id': 'c', 'event.name': 'codex.api_request', 'event.timestamp': later, 'http.response.status_code': '401', 'error.message': 'http 401' },
+  ].map(a => ({ attributes: Object.entries(a).map(([key, stringValue]) => ({ key, value: { stringValue } })) }))
+  const agents = {}
+  for (const e of read({ resourceLogs: [{ scopeLogs: [{ logRecords: lines }] }] })) agents[e.agent] = follow(agents[e.agent], e)
+  assert.deepEqual(Object.values(agents).map(a => a.until - Date.parse(later)), [20_000, 20_000])
+})
+
 test('nothing but ids, times and counts is read from telemetry', () => {
   const raw = structuredClone(recorded)
   for (const b of raw) for (const r of b.resourceLogs ?? []) for (const s of r.scopeLogs) for (const l of s.logRecords) {
@@ -69,7 +83,7 @@ test('history never shrinks a day, and live tokens are added on top', () => {
   assert.deepEqual(larger([5, 0, 0, 0], [3, 0, 0, 0]), [5, 0, 0, 0])
   assert.deepEqual(add(larger(undefined, [3, 0, 0, 0]), [1, 1, 1, 1]), [4, 1, 1, 1])
   const row = n => ({ day: '2026-12-24', tool: 'claude', n: JSON.stringify(n) })
-  assert.deepEqual(combine([row([1, 2, 3, 4]), row([1, 1, 1, 1])]), { days: { '2026-12-24': { claude: 9 } }, all: 14 }, 'the public sees totals, not the split')
+  assert.deepEqual(combine([row([1, 2, 3, 4]), row([1, 1, 1, 1])]), { '2026-12-24': { claude: 14 } }, 'the public sees totals, not the split')
 })
 
 test('a response written to the log twice is counted once', async () => {
@@ -97,16 +111,16 @@ test('connecting keeps your other settings, can be repeated, and can be undone',
 })
 
 test('the heat map ends today, and its days add up to the total', () => {
-  const state = { now: Date.now(), agents: [], last: { n: 3, at: 1 }, today: '2026-12-24', days: { '2026-08-18': { codex: 6 }, '2026-12-17': { codex: 900, claude: 100 }, '2026-12-24': { claude: 20 } }, all: 9e6 }
+  const state = { now: Date.now(), agents: [], last: { n: 3, at: 1 }, today: '2026-12-24', days: { '2026-08-18': { codex: 6 }, '2026-12-17': { codex: 900, claude: 100 }, '2026-12-24': { claude: 20 } } }
   const { cells, weeks } = heat(state)
   assert.equal(weeks, 26)
   assert.equal(cells.at(-1).day, '2026-12-24')
   assert.equal(cells[0].row, 0)
-  assert.equal(cells.reduce((a, c) => a + c.n, 0), totals(state).fresh)
+  assert.equal(cells.reduce((a, c) => a + c.n, 0), totals(state).all)
   assert.equal(cells.find(c => c.day === '2026-12-17').level, 4)
   assert.equal(heat(state, { tool: 'claude' }).cells.find(c => c.day === '2026-12-17').n, 100)
   assert.equal(short(11_179_402_526), '11.2B')
   assert.equal(short(999_999_999), '1B')
-  assert.match(card(state), /^<svg[\s\S]*1,026 new tokens[\s\S]*<\/svg>$/)
+  assert.match(card(state), /^<svg[\s\S]*1,026 tokens[\s\S]*<\/svg>$/)
   assert.match(card({ ...state, days: {}, last: null }), /^<svg/)
 })

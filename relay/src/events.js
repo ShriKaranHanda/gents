@@ -22,6 +22,7 @@ function claude(a) {
     case 'tool_decision': return { ...base, kind: a.decision === 'reject' ? 'said' : 'call', call: a.tool_use_id }
     case 'tool_result': return { ...base, kind: 'result', call: a.tool_use_id }
     case 'subagent_completed': return a.agent_id ? { ...base, kind: 'end' } : null
+    case 'api_error': // it gave up, or a person has to step in
     case 'assistant_response': return { ...base, kind: 'said' }
     case 'api_request': return { ...base, kind: 'said', id: a.request_id ?? `${a['session.id']}:${a['event.timestamp']}:${a['event.sequence']}`,
       tokens: [a.input_tokens, a.output_tokens, a.cache_creation_tokens, a.cache_read_tokens].map(int) }
@@ -35,6 +36,7 @@ function codex(a) {
     case 'codex.user_prompt': return { ...base, kind: 'start' }
     case 'codex.tool_decision': return { ...base, kind: /denied|abort|reject/i.test(a.decision) ? 'said' : 'call', call: a.call_id }
     case 'codex.tool_result': return { ...base, kind: 'result', call: a.call_id }
+    case 'codex.api_request': return a['error.message'] ? { ...base, kind: 'said' } : null // it tries again within seconds, or gives up
     case 'codex.turn_cost': return { ...base, kind: 'end' }
     case 'codex.sse_event': {
       // A subagent is a conversation of its own, and its first sign of life is a reply beginning.

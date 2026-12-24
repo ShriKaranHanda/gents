@@ -22,17 +22,17 @@
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   for (let i = 0; i < 300; i++) {
     const day = new Date(Date.parse(today) - i * 864e5).toISOString().slice(0, 10)
-    const burst = random() ** 4 * 2e7 * (.4 + Math.sin(i / 23) ** 2)
+    const burst = random() ** 4 * 7e8 * (.4 + Math.sin(i / 23) ** 2)
     if (random() > .22) days[day] = { claude: Math.round(burst), codex: Math.round(burst * random()) }
   }
-  days[today] = { claude: 3400000, codex: 910000 }
+  days[today] = { claude: 124000000, codex: 36000000 }
   const send = () => {
     const now = Date.now(), n = +slider.value
     const agents = Array.from({ length: n }, (_, i) => ({ tool: i < Math.ceil(n * .6) ? 'claude' : 'codex', helper: i > 1 && i < n * .6, pace: Math.round(10 ** (4 + ((i * 7) % 5) / 2)) }))
-    widget.update({ v: 3, now, at: now, all: 48e9, last: { n: 3, at: now - 18e6 }, today, agents, days })
+    widget.update({ v: 4, now, at: now, last: { n: 3, at: now - 18e6 }, today, agents, days })
   }
   slider.oninput = send
-  setInterval(() => { if (+slider.value) days[today].claude += 90000; send() }, 20_000)
+  setInterval(() => { if (+slider.value) days[today].claude += 3100000; send() }, 20_000)
   customElements.whenDefined('head-count').then(send)
 </script>
 </html>

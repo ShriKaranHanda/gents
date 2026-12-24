@@ -41,12 +41,12 @@ export function heat({ days, today }, { tool, weeks: want } = {}) {
   return { cells, weeks, months: months.filter(m => m.week < weeks - 1) }
 }
 
-/** New tokens, overall and per tool. `all` also counts context re-read from cache. */
-export function totals({ days, all }) {
-  const out = { fresh: 0, all, tools: {}, first: {}, since: Object.keys(days).sort()[0] }
+/** Tokens overall and per tool, and when each began. */
+export function totals({ days }) {
+  const out = { all: 0, tools: {}, first: {}, since: Object.keys(days).sort()[0] }
   for (const [day, byTool] of Object.entries(days)) {
     for (const [tool, n] of Object.entries(byTool)) {
-      out.fresh += n
+      out.all += n
       out.tools[tool] = (out.tools[tool] ?? 0) + n
       if (!(out.first[tool] <= day)) out.first[tool] = day
     }
