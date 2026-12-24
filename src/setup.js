@@ -13,7 +13,7 @@ import { countTokens } from './counts.js'
 // The exact version in package-lock.json, not whatever is newest today.
 const bin = join(dirname(createRequire(import.meta.url).resolve('wrangler/package.json')), 'bin/wrangler.js')
 const relay = join(dirname(fileURLToPath(import.meta.url)), '../relay')
-const home = process.env.HEADCOUNT_HOME || join(homedir(), '.headcount')
+const home = process.env.NOSECOUNT_HOME || join(homedir(), '.nosecount')
 const file = join(home, 'config.json')
 const [command, given, day] = process.argv.slice(2)
 
@@ -26,7 +26,7 @@ function wrangler(args, input) {
 async function main() {
   if (command === 'undo') {
     disconnect()
-    console.log('Claude Code and Codex no longer report. Your page keeps the numbers it has. To remove those too, delete the "headcount" Worker in Cloudflare.')
+    console.log('Claude Code and Codex no longer report. Your page keeps the numbers it has. To remove those too, delete the "nosecount" Worker in Cloudflare.')
     return
   }
   const c = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
@@ -58,7 +58,7 @@ async function main() {
   }
   if (command === 'plan') {
     console.log(`Setup will:
-  1. Put a Worker called "headcount" on your Cloudflare account, with a small database.
+  1. Put a Worker called "nosecount" on your Cloudflare account, with a small database.
   2. Read your AI tools' logs here with ccusage, and send it dates, tool names and token counts. Nothing else.
   3. Add telemetry settings for your relay to ${files.claude} and ${files.codex}.
   4. Save the relay's address and key in ${file}.
@@ -70,8 +70,8 @@ It starts no background program. "npm run setup -- undo" reverses step 3.`)
   c.source ??= 'computer-' + randomBytes(4).toString('hex')
   if (command === 'join') {
     c.url = new URL(given).origin
-    c.key = process.env.HEADCOUNT_KEY ?? c.key
-    if (!c.key) throw new Error(`Set HEADCOUNT_KEY to the key in ${file} on your first computer.`)
+    c.key = process.env.NOSECOUNT_KEY ?? c.key
+    if (!c.key) throw new Error(`Set NOSECOUNT_KEY to the key in ${file} on your first computer.`)
   } else {
     if (!c.key || command === 'new-key') c.key = randomBytes(32).toString('hex')
     console.log('1/3  Putting your relay on Cloudflare')
@@ -101,10 +101,10 @@ It starts no background program. "npm run setup -- undo" reverses step 3.`)
   }
 
   console.log(`
-${command === 'new-key' ? 'The old key no longer works. Sessions that are already open need a restart to report again.\n\n' : ''}Copy widget/headcount.js and widget/heat.js into your site, side by side, then add this to your page:
+${command === 'new-key' ? 'The old key no longer works. Sessions that are already open need a restart to report again.\n\n' : ''}Copy widget/nosecount.js and widget/heat.js into your site, side by side, then add this to your page:
 
-  <script type="module" src="headcount.js"></script>
-  <head-count src="${c.url}"></head-count>
+  <script type="module" src="nosecount.js"></script>
+  <nose-count src="${c.url}"></nose-count>
 
 To count Claude's cloud sessions too, open the cloud environment's settings at claude.ai/code,
 allow the domain ${new URL(c.url).host}, and add these variables:

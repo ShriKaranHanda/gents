@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 const claudeFile = () => join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'settings.json')
 const codexFile = () => join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'config.toml')
 export const files = { get claude() { return claudeFile() }, get codex() { return codexFile() } }
-const OPEN = '# headcount: report token counts to your own relay', CLOSE = '# /headcount'
+const OPEN = '# nosecount: report token counts to your own relay', CLOSE = '# /nosecount'
 const BLOCK = new RegExp(`\\n*${OPEN}[\\s\\S]*?${CLOSE}\\n?`)
 
 export const claudeEnv = (url, key, source) => ({
@@ -20,8 +20,8 @@ export const claudeEnv = (url, key, source) => ({
 const text = file => (existsSync(file) ? readFileSync(file, 'utf8') : '')
 function save(file, content) {
   mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file + '.headcount', content, { mode: 0o600 })
-  renameSync(file + '.headcount', file)
+  writeFileSync(file + '.nosecount', content, { mode: 0o600 })
+  renameSync(file + '.nosecount', file)
 }
 
 /** Returns what was connected. Never touches telemetry you already send elsewhere. */

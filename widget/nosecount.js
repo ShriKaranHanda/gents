@@ -1,4 +1,4 @@
-// <head-count src="https://your-relay"></head-count>
+// <nose-count src="https://your-relay"></nose-count>
 // Whatever the relay sends is shown as text and numbers, never run or parsed as HTML.
 import { brand, crowd, heat, nameOf, short, totals } from './heat.js'
 
@@ -59,7 +59,7 @@ const html = `<style>${css}</style>
 <section aria-label="AI usage">
   <div class="top">
     <p class="now" part="agents"><span class="dots" aria-hidden="true"></span><span id="agents"></span></p>
-    <span class="brand"><svg viewBox="0 0 ${brand.width} ${brand.height}" role="img" aria-label="Headcount"><path d="${brand.d}"/></svg></span>
+    <span class="brand"><svg viewBox="0 0 ${brand.width} ${brand.height}" role="img" aria-label="Nosecount"><path d="${brand.d}"/></svg></span>
   </div>
   <slot></slot>
   <p class="soft" id="caption" part="caption"></p>
@@ -71,7 +71,7 @@ const html = `<style>${css}</style>
   <span class="off" id="say" aria-live="polite"></span>
 </section>`
 
-class HeadCount extends HTMLElement {
+class NoseCount extends HTMLElement {
   #state; #skew = 0; #sums; #map; #tool; #picked = null; #weeks; #fitted; #lost = 0
   #shown = 0; #from = 0; #to = 0; #began = 0; #stops = []
 
@@ -261,4 +261,4 @@ class HeadCount extends HTMLElement {
   }
 }
 
-customElements.get('head-count') ?? customElements.define('head-count', HeadCount)
+customElements.get('nose-count') ?? customElements.define('nose-count', NoseCount)

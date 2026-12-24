@@ -2,21 +2,21 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Headcount demo</title>
+<title>Nosecount demo</title>
 <style>
   body { margin: 0; background: #fcfcfe; color: #0d0f2b; font: 16px/1.5 system-ui, sans-serif; }
   main { width: min(36rem, 100vw - 2.5rem); margin: 48px auto; display: grid; gap: 24px; }
   label { display: flex; gap: 12px; align-items: center; }
   input { flex: 1; }
 </style>
-<script type="module" src="/headcount.js"></script>
+<script type="module" src="/nosecount.js"></script>
 <main>
-  <head-count src="none"></head-count>
+  <nose-count src="none"></nose-count>
   <label>Agents <input type="range" min="0" max="24" value="5"></label>
   <p>These numbers are made up.</p>
 </main>
 <script type="module">
-  const widget = document.querySelector('head-count'), slider = document.querySelector('input')
+  const widget = document.querySelector('nose-count'), slider = document.querySelector('input')
   const today = new Date().toLocaleDateString('en-CA'), days = {}
   let seed = 7
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -33,6 +33,6 @@
   }
   slider.oninput = send
   setInterval(() => { if (+slider.value) days[today].claude += 3100000; send() }, 20_000)
-  customElements.whenDefined('head-count').then(send)
+  customElements.whenDefined('nose-count').then(send)
 </script>
 </html>
