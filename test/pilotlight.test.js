@@ -1,89 +1,88 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, utimesSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { combine } from '../relay/src/combine.js'
 import { card } from '../relay/src/card.js'
-import { sync } from '../src/collector.js'
+import { add, clean, combine, larger, sum } from '../relay/src/days.js'
+import { follow, read } from '../relay/src/events.js'
+import { connect, disconnect } from '../src/connect.js'
 import { countTokens } from '../src/counts.js'
-import { merge, sum } from '../src/ledger.js'
-import { tools, workingAgents } from '../src/live.js'
-import { clean } from '../src/payload.js'
 import { heat, short, totals } from '../widget/heat.js'
 import { fakeHome, SECRET } from './fixture.js'
 
 const home = process.env.HOME = fakeHome()
-process.env.PILOTLIGHT_HOME = join(home, '.pilotlight')
 delete process.env.CLAUDE_CONFIG_DIR
 delete process.env.CODEX_HOME
-assert.equal(homedir(), home)
+
+// Recorded from Claude Code 2.1.358 and Codex 0.180.0, each running one command and then answering.
+const recorded = JSON.parse(readFileSync(new URL('./telemetry.json', import.meta.url)))
+const events = tool => recorded.flatMap(read).filter(e => e.tool === tool).sort((a, b) => a.at - b.at)
+
+for (const tool of ['claude', 'codex']) {
+  test(`${tool}: tokens and working time come out of its real telemetry`, () => {
+    const all = events(tool)
+    const each = tool === 'claude' ? [11, 44, 22, 33] : [100, 20, 0, 400]
+    assert.deepEqual(all.filter(e => e.tokens).map(e => e.tokens), [each, each])
+    assert.equal(new Set(all.map(e => e.id).filter(Boolean)).size, 2)
+    let a
+    const result = all.findIndex(e => e.kind === 'result')
+    assert.ok(result > 0)
+    for (const e of all.slice(0, result)) a = follow(a, e)
+    assert.ok(a.until - a.last > 20 * 60_000, 'a long command keeps it working')
+    for (const e of all.slice(result)) a = follow(a, e)
+    assert.ok(a.until - a.last <= 20_000, 'it stops soon after its answer')
+  })
+}
+
+test('nothing but ids, times and counts is read from telemetry', () => {
+  const raw = structuredClone(recorded)
+  for (const b of raw) for (const r of b.resourceLogs ?? []) for (const s of r.scopeLogs) for (const l of s.logRecords) {
+    l.attributes.push({ key: 'prompt', value: { stringValue: SECRET } }, { key: 'user.email', value: { stringValue: SECRET } })
+  }
+  const all = raw.flatMap(read)
+  assert.ok(all.length && !JSON.stringify(all).includes(SECRET))
+  const allowed = ['at', 'tool', 'agent', 'helper', 'kind', 'call', 'id', 'tokens']
+  assert.ok(all.every(e => Object.keys(e).every(k => allowed.includes(k))))
+  assert.deepEqual(read({}), [])
+})
+
+test('a history upload keeps only dates, tool names and whole numbers', () => {
+  assert.deepEqual(clean({ [SECRET]: { claude: [1] }, '2026-12-24': { claude: [SECRET, 2, -3, 1.5], [`/${SECRET}`]: [1] } }), { '2026-12-24': { claude: [0, 2, 0, 0] } })
+})
+
+test('history never shrinks a day, and live tokens are added on top', () => {
+  assert.deepEqual(larger([5, 0, 0, 0], [3, 0, 0, 0]), [5, 0, 0, 0])
+  assert.deepEqual(add(larger(undefined, [3, 0, 0, 0]), [1, 1, 1, 1]), [4, 1, 1, 1])
+  const row = n => ({ day: '2026-12-24', tool: 'claude', n: JSON.stringify(n) })
+  assert.deepEqual(combine([row([1, 2, 3, 4]), row([1, 1, 1, 1])]), { '2026-12-24': { claude: [2, 3, 4, 5] } })
+})
 
 test('a response written to the log twice is counted once', async () => {
   const days = await countTokens()
-  const claude = Object.values(days).reduce((a, d) => a + sum(d.claude ?? [0]), 0)
-  assert.equal(claude, 6 * 1110 + 5 + 50 + 7 + 9 * 3)
+  assert.equal(Object.values(days).reduce((a, d) => a + sum(d.claude ?? [0]), 0), 6 * 1110 + 5 + 50 + 7 + 9 * 3)
 })
 
-test('only agents in the middle of a turn count as working', async () => {
-  const agents = await workingAgents()
-  assert.deepEqual(agents.map(a => [a.tool, a.helper]), [['claude', false], ['claude', true], ['codex', false]])
-  assert.ok(agents.every(a => a.pace > 0))
-})
-
-test("a session's own status beats its log, and a dead process never counts", async () => {
-  const dir = join(home, '.claude/sessions')
-  mkdirSync(dir, { recursive: true })
-  const say = (pid, status) => writeFileSync(join(dir, `${pid}.json`), JSON.stringify({ pid, sessionId: 'busy', status }))
-  say(process.pid, 'idle')
-  assert.equal((await workingAgents()).filter(a => a.tool === 'claude' && !a.helper).length, 0)
-  say(process.pid, 'busy')
-  const log = join(home, `.claude/projects/-${SECRET}/busy.jsonl`), old = new Date(Date.now() - 3600_000)
-  utimesSync(log, old, old)
-  assert.equal((await workingAgents()).filter(a => a.tool === 'claude' && !a.helper).length, 1, 'an hour-long command is still work')
-})
-
-test('a finished Codex turn stays finished until the next one starts', () => {
-  const event = type => ({ type: 'event_msg', timestamp: '2026-12-24T10:00:00Z', payload: { type } })
-  const working = (types, cut = false) => tools.codex.read(types.map(event), '', cut).working
-  assert.equal(working(['task_started', 'task_complete', 'thread_settings_applied', 'item_completed']), false)
-  assert.equal(working(['task_started', 'turn_aborted', 'task_started', 'item_completed']), true)
-  assert.equal(working(['thread_settings_applied']), false, 'open, but not asked anything yet')
-  assert.equal(working(['item_completed'], true), true, 'the start is above the tail')
-  assert.equal(working(['item_completed', 'task_complete', 'item_completed'], true), false)
-})
-
-test('the ledger keeps a day after its logs are deleted', () => {
-  const ledger = { '2026-01-01': { claude: [1, 2, 3, 4] } }
-  assert.deepEqual(merge(ledger, { '2026-01-01': { claude: [1, 0, 0, 0] } }), {})
-  assert.deepEqual(ledger['2026-01-01'].claude, [1, 2, 3, 4])
-  assert.deepEqual(Object.keys(merge(ledger, { '2026-01-01': { codex: [1, 0, 0, 0] } })), ['2026-01-01'])
-  assert.deepEqual(ledger['2026-01-01'], { claude: [1, 2, 3, 4], codex: [1, 0, 0, 0] })
-})
-
-test('nothing private survives, from real logs or a hostile update', async () => {
-  const { ledger } = await sync()
-  const base = { machine: '0123456789abcdef', today: '2026-12-24' }
-  const sent = JSON.stringify(clean({ ...base, agents: await workingAgents(), days: ledger }))
-  assert.ok(!sent.includes(SECRET))
-  assert.match(sent.replace(/"(machine|today|agents|days|tool|helper|pace|claude|codex|0123456789abcdef|\d{4}-\d\d-\d\d)"/g, ''), /^[\d\[\]{}:,truefals]+$/)
-  const hostile = clean({ ...base, project: SECRET, agents: [{ tool: 'claude', cwd: SECRET, pace: SECRET }, { tool: `<img ${SECRET}>` }], days: { [SECRET]: { claude: [1] }, '2026-12-24': { claude: [SECRET, 2, -3, 1.5], [`/${SECRET}`]: [1] } } })
-  assert.deepEqual(hostile, { ...base, agents: [{ tool: 'claude', helper: false, pace: 0 }], days: { '2026-12-24': { claude: [0, 2, 0, 0] } } })
-})
-
-test('computers add up, and a silent one has no working agents', () => {
-  const now = 1e12, agent = JSON.stringify([{ tool: 'claude', helper: false, pace: 5 }])
-  const row = (id, at) => ({ id, at, today: '2026-12-24', agents: agent, worked: at })
-  const days = ['a', 'b'].map(machine => ({ machine, day: '2026-12-24', tools: '{"claude":[1,2,3,4]}' }))
-  const s = combine({ days, machines: [row('a', now - 1000), row('b', now - 200_000)] }, now, 90_000)
-  assert.equal(s.agents.length, 1)
-  assert.deepEqual(s.days, { '2026-12-24': { claude: [2, 4, 6, 8] } })
-  assert.equal(combine({ days, machines: [row('b', now - 200_000)] }, now, 90_000).live, false)
-  assert.equal(combine({ days: [], machines: [] }, now, 90_000).live, false)
+test('connecting keeps your other settings, can be repeated, and can be undone', () => {
+  const claude = join(home, '.claude/settings.json'), codex = join(home, '.codex/config.toml')
+  mkdirSync(join(home, '.codex'), { recursive: true })
+  const before = [JSON.stringify({ model: 'opus', env: { FOO: '1' } }, null, 2) + '\n', 'model = "gpt-5.5-codex"\n\n[tui]\ntheme = "x"\n']
+  writeFileSync(claude, before[0])
+  writeFileSync(codex, before[1])
+  assert.deepEqual(connect('https://a.dev', 'k', 'computer-1'), { claude: true, codex: true })
+  const once = [claude, codex].map(f => readFileSync(f, 'utf8'))
+  assert.ok(once.every(t => t.includes('https://a.dev/from/computer-1/v1/logs')))
+  assert.equal(JSON.parse(once[0]).env.FOO, '1')
+  connect('https://a.dev', 'k', 'computer-1')
+  assert.deepEqual([claude, codex].map(f => readFileSync(f, 'utf8')), once)
+  disconnect()
+  assert.deepEqual([claude, codex].map(f => readFileSync(f, 'utf8')), before)
+  writeFileSync(claude, JSON.stringify({ env: { OTEL_EXPORTER_OTLP_ENDPOINT: 'https://work' } }))
+  writeFileSync(codex, '[otel]\nexporter = "none"\n')
+  assert.deepEqual(connect('https://a.dev', 'k', 'computer-1'), { claude: false, codex: false })
 })
 
 test('the heat map ends today, and its days add up to the total', () => {
-  const state = { now: Date.now(), live: true, seen: 1, worked: 1, agents: [], today: '2026-12-24', days: { '2026-08-18': { codex: [1, 2, 0, 3] }, '2026-12-17': { codex: [900, 0, 0, 0], claude: [100, 0, 0, 0] }, '2026-12-24': { claude: [5, 5, 5, 5] } } }
+  const state = { now: Date.now(), agents: [], last: { n: 3, at: 1 }, today: '2026-12-24', days: { '2026-08-18': { codex: [1, 2, 0, 3] }, '2026-12-17': { codex: [900, 0, 0, 0], claude: [100, 0, 0, 0] }, '2026-12-24': { claude: [5, 5, 5, 5] } } }
   const { cells, weeks } = heat(state)
   assert.equal(weeks, 26)
   assert.equal(cells.at(-1).day, '2026-12-24')
@@ -94,5 +93,5 @@ test('the heat map ends today, and its days add up to the total', () => {
   assert.equal(short(11_179_402_526), '11.2B')
   assert.equal(short(999_999_999), '1B')
   assert.match(card(state), /^<svg[\s\S]*1,026 tokens[\s\S]*<\/svg>$/)
-  assert.match(card({ ...state, days: {}, today: null }), /^<svg/)
+  assert.match(card({ ...state, days: {}, last: null }), /^<svg/)
 })

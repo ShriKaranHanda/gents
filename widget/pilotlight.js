@@ -59,7 +59,7 @@ const html = `<style>${css}</style>
 </section>`
 
 class PilotLight extends HTMLElement {
-  #state; #skew = 0; #sums; #map; #tool; #picked = null; #weeks
+  #state; #skew = 0; #sums; #map; #tool; #picked = null; #weeks; #lost = 0
   #shown = 0; #from = 0; #to = 0; #began = 0; #stops = []
 
   connectedCallback() {
@@ -101,8 +101,8 @@ class PilotLight extends HTMLElement {
       const url = new URL('/live', base)
       url.protocol = url.protocol.replace('http', 'ws')
       ws = new WebSocket(url)
-      ws.onmessage = e => { tries = 0; this.update(JSON.parse(e.data)) }
-      ws.onclose = () => { if (!over) timer = setTimeout(start, Math.min(60_000, 1000 * 2 ** tries++) * (.7 + Math.random() * .6)) }
+      ws.onmessage = e => { tries = 0; this.#lost = 0; this.update(JSON.parse(e.data)) }
+      ws.onclose = () => { this.#lost ||= Date.now(); if (!over) timer = setTimeout(start, Math.min(60_000, 1000 * 2 ** tries++) * (.7 + Math.random() * .6)) }
     }
     start()
     this.#stops.push(() => { over = true; clearTimeout(timer); ws.close() })
@@ -115,8 +115,8 @@ class PilotLight extends HTMLElement {
     this.#render()
   }
 
-  // The relay says so, and we've heard from it lately ourselves.
-  #live() { return this.#state.live && Date.now() + this.#skew - this.#state.seen < 100_000 }
+  // Without a connection we can't say what's working now, only what was.
+  #live() { return !this.#lost || Date.now() - this.#lost < 60_000 }
 
   #render() {
     this.#sums = totals(this.#state)
@@ -136,7 +136,8 @@ class PilotLight extends HTMLElement {
     const s = this.#state, live = this.#live(), agents = live ? s.agents : []
     const dots = this.$('.dots')
     dots.classList.toggle('idle', !agents.length)
-    const n = Math.min(agents.length, 40) || 1
+    const last = !live && s.agents.length ? { n: s.agents.length, at: s.now } : s.last
+    const n = Math.min(agents.length || last?.n || 1, 40)
     while (dots.children.length > n) dots.lastChild.remove()
     while (dots.children.length < n) dots.append(make('i', {}))
     // Each dot breathes at its agent's pace: 3.6 seconds when slow, 1.2 when racing.
@@ -145,7 +146,7 @@ class PilotLight extends HTMLElement {
       if (dots.children[i].style.getPropertyValue('--t') !== t) dots.children[i].style.setProperty('--t', t)
     })
     this.$('#agents').textContent = agents.length ? `${plural(agents.length, 'agent')} working now`
-      : `${live ? 'No agents working' : 'Computer asleep'}${s.worked ? `. Last one ${ago(Date.now() + this.#skew - s.worked)}` : ''}`
+      : last ? `${plural(last.n, 'agent')}, ${ago(Date.now() + this.#skew - last.at)}` : 'No agents yet'
   }
 
   // One headline for whatever you're looking at: everything, one tool, or one day.

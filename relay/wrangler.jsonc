@@ -3,6 +3,6 @@
   "main": "src/index.js",
   "compatibility_date": "2026-09-03",
   "assets": { "directory": "../widget" },
-  "durable_objects": { "bindings": [{ "name": "FLAME", "class_name": "Flame" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Flame"] }]
+  "durable_objects": { "bindings": [{ "name": "SITE", "class_name": "Site" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Site"] }]
 }
