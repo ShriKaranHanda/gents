@@ -1,4 +1,4 @@
-// <nose-count src="https://your-relay"></nose-count>
+// <a-gents src="https://your-relay"></a-gents>
 // Whatever the relay sends is shown as text and numbers, never run or parsed as HTML.
 import { brand, crowd, heat, nameOf, short, totals } from './heat.js'
 
@@ -24,8 +24,8 @@ const css = `
 * { box-sizing:border-box; margin:0; }
 .top { display:flex; justify-content:space-between; align-items:flex-start; gap:.3em 1em; }
 .top.wide { justify-content:var(--align); }
-.brand { flex:none; height:1lh; display:flex; align-items:center; justify-content:var(--align); }
-.brand svg { display:block; height:max(.6em,9px); fill:currentColor; }
+.brand { --name:max(.95em,13px); display:block; flex:none; }
+.brand svg { height:calc(var(--name) * ${brand.height / 1000}); vertical-align:calc(var(--name) * ${(brand.base - brand.height) / 1000}); fill:currentColor; }
 .now { display:flex; align-items:center; justify-content:var(--align); flex-wrap:wrap; gap:.3em .6em; }
 .dots { display:flex; justify-content:var(--align); flex-wrap:wrap; gap:.3em; }
 .dots i { width:.6em; height:.6em; border-radius:50%; background:var(--dot,var(--accent)); animation:breathe var(--t) ease-in-out infinite, arrive .5s cubic-bezier(.2,1.6,.4,1); }
@@ -58,7 +58,7 @@ const html = `<style>${css}</style>
 <section aria-label="AI usage">
   <div class="top">
     <p class="now" part="agents"><span class="dots" aria-hidden="true"></span><span id="agents"></span></p>
-    <span class="brand"><svg viewBox="0 0 ${brand.width} ${brand.height}" role="img" aria-label="Nosecount"><path d="${brand.d}"/></svg></span>
+    <span class="brand"><svg viewBox="0 0 ${brand.width} ${brand.height}" role="img" aria-label="gents"><path d="${brand.d}"/></svg></span>
   </div>
   <slot></slot>
   <p class="soft" id="caption" part="caption"></p>
@@ -70,7 +70,7 @@ const html = `<style>${css}</style>
   <span class="off" id="say" aria-live="polite"></span>
 </section>`
 
-class NoseCount extends HTMLElement {
+class Gents extends HTMLElement {
   #state; #skew = 0; #sums; #map; #tool; #picked = null; #weeks; #fitted; #lost = 0
   #shown = 0; #from = 0; #to = 0; #began = 0; #stops = []
 
@@ -260,4 +260,4 @@ class NoseCount extends HTMLElement {
   }
 }
 
-customElements.get('nose-count') ?? customElements.define('nose-count', NoseCount)
+customElements.get('a-gents') ?? customElements.define('a-gents', Gents)

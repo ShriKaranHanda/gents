@@ -7,7 +7,7 @@ const iso = t => new Date(t).toISOString()
 
 /** A home folder with Claude and Codex logs. Every private field holds SECRET. */
 export function fakeHome(now = Date.now()) {
-  const home = mkdtempSync(join(tmpdir(), 'nosecount-'))
+  const home = mkdtempSync(join(tmpdir(), 'gents-'))
   const put = (path, lines) => {
     const file = join(home, path)
     mkdirSync(join(file, '..'), { recursive: true })

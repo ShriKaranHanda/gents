@@ -14,6 +14,6 @@ export function card(state, accent) {
 <style>text{font:15px -apple-system,system-ui,sans-serif;fill:#6e6e73}.ink{fill:#1d1d1f}.big{font-size:48px;font-weight:600;letter-spacing:-2px}.dot,.l1,.l2,.l3,.l4{fill:#0071e3}.none{fill:none;stroke:#8e8e93}.l0{fill:#8e8e93;opacity:.14}.l1{opacity:.24}.l2{opacity:.5}.l3{opacity:.75}
 .dot{animation:b 2.4s ease-in-out infinite}@keyframes b{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){.dot{animation:none}}@media(prefers-color-scheme:dark){text{fill:#98989d}.ink{fill:#f5f5f7}.dot,.l1,.l2,.l3,.l4{fill:#2997ff}}${own}</style>
 ${dots.join('')}<text x="${dots.length * 17 + 6}" y="17" class="ink">${now}</text><text x="-2" y="78" class="ink big">${title}</text>${cells}
-<path class="ink" transform="translate(${708 - brand.width * .0145} 6.5) scale(.0145)" d="${brand.d}"/>
+<path class="ink" transform="translate(${708 - brand.width * .0155} ${17 - brand.base * .0155}) scale(.0155)" d="${brand.d}"/>
 <text y="238" xml:space="preserve">${tools}</text></svg>`
 }

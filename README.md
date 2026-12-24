@@ -1,6 +1,6 @@
-![Nosecount: five golden dragons raise their heads from a deep blue wall](art/banner.jpg)
+![gents: five golden dragons raise their heads from a deep blue wall](art/banner.jpg)
 
-# Nosecount
+# gents
 
 A live widget for your website that shows how much AI you use.
 
@@ -12,44 +12,44 @@ The numbers are self-reported: they come from your own tools, and nobody checks 
 
 ![The widget with made-up numbers: five dots for five working agents, a large token count and a heat map](art/widget.jpg)
 
-Nothing runs in the background. Claude Code and Codex can already report their own usage, so Nosecount points them at a small relay on your Cloudflare account and adds up what they say.
+Nothing runs in the background. Claude Code and Codex can already report their own usage, so gents points them at a small relay on your Cloudflare account and adds up what they say.
 
 ## Set it up
 
-This repo is instructions your agent will follow, so check that you're on github.com/ShriKaranHanda/nosecount and not a copy.
+This repo is instructions your agent will follow, so check that you're on github.com/ShriKaranHanda/gents and not a copy.
 
 Tell your agent:
 
-> Clone github.com/ShriKaranHanda/nosecount, follow its README to set it up, and add the widget to my site.
+> Clone github.com/ShriKaranHanda/gents, follow its README to set it up, and add the widget to my site.
 
 Or do it yourself. You need Node 22 or later and a Cloudflare account; the free plan is enough for a personal site.
 
 ```sh
-git clone https://github.com/ShriKaranHanda/nosecount && cd nosecount
+git clone https://github.com/ShriKaranHanda/gents && cd gents
 npm ci --ignore-scripts
 npm run setup
 ```
 
 That puts up the relay, sends the token history already on your computer, connects Claude Code and Codex, and prints the relay's address. `npm run setup -- plan` says what it will do without doing it.
 
-Then copy `widget/nosecount.js` and `widget/heat.js` into your site, side by side, and add:
+Then copy `widget/gents.js` and `widget/heat.js` into your site, side by side, and add:
 
 ```html
-<script type="module" src="nosecount.js"></script>
-<nose-count src="https://nosecount.you.workers.dev"></nose-count>
+<script type="module" src="gents.js"></script>
+<a-gents src="https://gents.you.workers.dev"></a-gents>
 ```
 
-Hosting the script yourself means nobody can change what runs on your site, even if they get into your relay. If you'd rather have it update itself, load `https://nosecount.you.workers.dev/nosecount.js` instead.
+Hosting the script yourself means nobody can change what runs on your site, even if they get into your relay. If you'd rather have it update itself, load `https://gents.you.workers.dev/gents.js` instead.
 
 If Cloudflare asks you to sign in, run `npx wrangler login` once, in this folder. Agents: a person has to approve that in their browser.
 
 Sessions you start afterwards will show. Setup is safe to run again: it updates the relay and sends any history it's missing.
 
 - **Claude's cloud sessions:** setup also prints a few variables to add to your cloud environment at claude.ai/code. Anyone who can use that environment can read them, so only do this in one that's yours alone.
-- **Another computer:** run `NOSECOUNT_KEY=... npm run setup -- join https://nosecount.you.workers.dev`. The key is in `~/.nosecount/config.json` on the first.
+- **Another computer:** run `GENTS_KEY=... npm run setup -- join https://gents.you.workers.dev`. The key is in `~/.gents/config.json` on the first.
 - **Undo:** `npm run setup -- undo`.
 
-For a GitHub README, use the image: `![AI usage](https://nosecount.you.workers.dev/card.svg)`.
+For a GitHub README, use the image: `![AI usage](https://gents.you.workers.dev/card.svg)`.
 
 ## Make it match your site
 
@@ -57,13 +57,13 @@ Out of the box it takes its looks from the page. Text has the size, font and col
 
 **Agents, do this after adding it:**
 
-1. Put `<nose-count>` in the same container as the page's other sections, and give it the same space above and below as they have.
-2. Set `--accent` to the site's main colour, using the site's own variable if it has one: `nose-count { --accent: var(--brand); }`. If the site has a dark theme, check the colour there too.
-3. Compare the number with the page's section headings. If they aren't `h2`s, or the CSS strips the style from headings as Tailwind's does, style `nose-count h2` the way the site styles its headings.
+1. Put `<a-gents>` in the same container as the page's other sections, and give it the same space above and below as they have.
+2. Set `--accent` to the site's main colour, using the site's own variable if it has one: `a-gents { --accent: var(--brand); }`. If the site has a dark theme, check the colour there too.
+3. Compare the number with the page's section headings. If they aren't `h2`s, or the CSS strips the style from headings as Tailwind's does, style `a-gents h2` the way the site styles its headings.
 4. If the site has square or very round corners, set `--radius` to suit.
 5. Look at it beside the section next to it, on a wide screen and a phone, in light and dark. It should look no bigger or louder than its neighbours. Change only what looks wrong.
 
-Everything below is ordinary CSS on `nose-count`, and all of it is optional.
+Everything below is ordinary CSS on `a-gents`, and all of it is optional.
 
 | To change | Use | Normally |
 | --- | --- | --- |
@@ -73,26 +73,26 @@ Everything below is ordinary CSS on `nose-count`, and all of it is optional.
 | Days with nothing | `--empty` | your text colour, very faint |
 | Each strength of the heat map | `--level-1` to `--level-4` | mixed from the main colour |
 | Text colour, font, size | `color`, `font-family`, `font-size` | your page's |
-| The number | `nose-count h2 { … }` | your page's `h2` |
+| The number | `a-gents h2 { … }` | your page's `h2` |
 | Everything's size at once | `zoom: 1.2` | `1` |
 | Left, centred or right | `--align: center` | `start` |
 | Squares: size, space, corners | `--cell`, `--gap`, `--radius` | `.72em`, `.18em`, `28%` |
-| Any one piece | `nose-count::part(agents)`, `caption`, `map`, `months` or `tools` | |
+| Any one piece | `a-gents::part(agents)`, `caption`, `map`, `months` or `tools` | |
 
 On a dark or strongly coloured background, `--accent: #fff` and a light `color` are usually all it needs, because the rest is mixed from those.
 
-Hide a piece with `display: none`, as in `nose-count::part(tools) { display: none; }`. The small Nosecount name isn't one of the pieces: it stays, in its own lettering and your text colour.
+Hide a piece with `display: none`, as in `a-gents::part(tools) { display: none; }`. The small gents name isn't one of the pieces: it stays, in its own lettering and your text colour.
 
 Two things are attributes: `weeks="26"` limits how far back the heat map goes, and `week-start="sunday"` starts weeks on Sunday.
 
 ```css
 /* Green squares like GitHub's, a serif number and a card around it */
-nose-count {
+a-gents {
   --level-1: #9be9a8; --level-2: #40c463; --level-3: #30a14e; --level-4: #216e39;
   --dot: #30a14e; --radius: 2px;
   padding: 1.5rem; border: 1px solid #d0d7de; border-radius: 12px;
 }
-nose-count h2 { font: 500 3rem/1.1 Georgia, serif; }
+a-gents h2 { font: 500 3rem/1.1 Georgia, serif; }
 ```
 
 The words are in English and can't be changed yet. The GitHub README image takes one setting, the main colour: `card.svg?accent=1318db`.
@@ -103,7 +103,7 @@ Claude Code and Codex send their telemetry straight to your relay, not to us. It
 
 Your page and `/state` are public. Anyone can see each day's total per tool, and how many agents are working at this moment, which also shows roughly when you're at work. To blur that, run `npm run setup -- delay 60`, and everything public runs an hour behind.
 
-The key that lets your tools report is stored in `~/.nosecount/config.json` and in the Claude Code and Codex settings files. Someone who gets it can't read anything, but can add false numbers. If that happens:
+The key that lets your tools report is stored in `~/.gents/config.json` and in the Claude Code and Codex settings files. Someone who gets it can't read anything, but can add false numbers. If that happens:
 
 ```sh
 npm run setup -- new-key          # the old key stops working
