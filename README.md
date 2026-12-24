@@ -1,3 +1,5 @@
+![Headcount: five golden dragons raise their heads from a deep blue wall](art/banner.jpg)
+
 # Headcount
 
 A live widget for your website that shows how much AI you use.
@@ -7,6 +9,8 @@ A live widget for your website that shows how much AI you use.
 - **A heat map of your days.** Move over it and the headline becomes that day. Tap a tool to see it alone.
 
 The numbers are self-reported: they come from your own tools, and nobody checks them. They show how much you use AI, not what you made with it, so please don't rank people by them.
+
+![The widget with made-up numbers: five dots for five working agents, a large token count and a heat map](art/widget.jpg)
 
 Nothing runs in the background. Claude Code and Codex can already report their own usage, so Headcount points them at a small relay on your Cloudflare account and adds up what they say.
 
