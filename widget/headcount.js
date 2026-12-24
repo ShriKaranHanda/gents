@@ -170,7 +170,7 @@ class HeadCount extends HTMLElement {
     this.$('#caption').textContent = c ? `${who}tokens on ${date(c.day, { weekday: 'long', month: 'long', day: 'numeric' })}`
       : !s.since ? 'tokens'
       : this.#tool ? `${who}tokens since ${date(s.first[this.#tool], { month: 'long', day: 'numeric' })}`
-      : `tokens since ${date(s.since, { month: 'long', day: 'numeric' })}. Self-reported.`
+      : `tokens since ${date(s.since, { month: 'long', day: 'numeric' })}`
   }
 
   // A page with huge headings on a narrow screen: shrink the number until it fits.
