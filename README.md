@@ -51,17 +51,51 @@ Sessions you start afterwards will show. Setup is safe to run again: it updates 
 
 For a GitHub README, use the image: `![AI usage](https://headcount.you.workers.dev/card.svg)`.
 
-## Make it yours
+## Make it match your site
 
-It takes its looks from your page. Text is the size, font and colour of the text around it. The number is a real `h2`, so it matches your other headings. The heat map's squares are sized to your text, and it shows as many weeks as fit, up to a year. To adjust it:
+Out of the box it takes its looks from the page. Text has the size, font and colour of the text around it. The number is a real `h2`, so it looks like your other headings. The heat map's squares are sized to your text, and it shows as many weeks as fit, up to a year. There's no box or background.
+
+**Agents, do this after adding it:**
+
+1. Put `<head-count>` in the same container as the page's other sections, and give it the same space above and below as they have.
+2. Set `--accent` to the site's main colour, using the site's own variable if it has one: `head-count { --accent: var(--brand); }`. If the site has a dark theme, check the colour there too.
+3. Compare the number with the page's section headings. If they aren't `h2`s, or the CSS strips the style from headings as Tailwind's does, style `head-count h2` the way the site styles its headings.
+4. If the site has square or very round corners, set `--radius` to suit.
+5. Look at it beside the section next to it, on a wide screen and a phone, in light and dark. It should look no bigger or louder than its neighbours. Change only what looks wrong.
+
+Everything below is ordinary CSS on `head-count`, and all of it is optional.
+
+| To change | Use | Normally |
+| --- | --- | --- |
+| Main colour | `--accent` | blue |
+| Agent dots | `--dot` | the main colour |
+| Quieter text | `--soft` | your text colour, faded |
+| Days with nothing | `--empty` | your text colour, very faint |
+| Each strength of the heat map | `--level-1` to `--level-4` | mixed from the main colour |
+| Text colour, font, size | `color`, `font-family`, `font-size` | your page's |
+| The number | `head-count h2 { … }` | your page's `h2` |
+| Everything's size at once | `zoom: 1.2` | `1` |
+| Left, centred or right | `--align: center` | `start` |
+| Squares: size, space, corners | `--cell`, `--gap`, `--radius` | `.72em`, `.18em`, `28%` |
+| Any one piece | `head-count::part(agents)`, `caption`, `map`, `months` or `tools` | |
+
+On a dark or strongly coloured background, `--accent: #fff` and a light `color` are usually all it needs, because the rest is mixed from those.
+
+Hide a piece with `display: none`, as in `head-count::part(tools) { display: none; }`.
+
+Two things are attributes: `weeks="26"` limits how far back the heat map goes, and `week-start="sunday"` starts weeks on Sunday.
 
 ```css
-head-count { zoom: 1.2; }              /* everything, 20% bigger */
-head-count h2 { font-size: 3rem; }     /* just the number */
-head-count { --accent: #1318db; }      /* the dots and the heat map */
+/* Green squares like GitHub's, a serif number and a card around it */
+head-count {
+  --level-1: #9be9a8; --level-2: #40c463; --level-3: #30a14e; --level-4: #216e39;
+  --dot: #30a14e; --radius: 2px;
+  padding: 1.5rem; border: 1px solid #d0d7de; border-radius: 12px;
+}
+head-count h2 { font: 500 3rem/1.1 Georgia, serif; }
 ```
 
-If your CSS strips the style from headings, as Tailwind does, give the number a size yourself.
+The words are in English and can't be changed yet. The GitHub README image takes one setting, the main colour: `card.svg?accent=1318db`.
 
 ## What gets sent, and what's public
 

@@ -19,27 +19,30 @@ function ago(ms) {
 // page itself, so it takes whatever style the page gives its headings.
 const css = `
 :host { --accent:light-dark(#0071e3,#2997ff); --soft:color-mix(in oklab,currentColor 66%,transparent); --empty:color-mix(in oklab,currentColor 7%,transparent);
-  display:block; text-align:start; font-variant-numeric:tabular-nums; }
+  --cell:.72em; --gap:.18em; --radius:28%; --align:start;
+  display:block; text-align:var(--align); font-variant-numeric:tabular-nums; }
 * { box-sizing:border-box; margin:0; }
-.now { display:flex; align-items:center; flex-wrap:wrap; gap:.3em .6em; }
-.dots { display:flex; flex-wrap:wrap; gap:.3em; }
-.dots i { width:.6em; height:.6em; border-radius:50%; background:var(--accent); animation:breathe var(--t) ease-in-out infinite, arrive .5s cubic-bezier(.2,1.6,.4,1); }
+.now { display:flex; align-items:center; justify-content:var(--align); flex-wrap:wrap; gap:.3em .6em; }
+.dots { display:flex; justify-content:var(--align); flex-wrap:wrap; gap:.3em; }
+.dots i { width:.6em; height:.6em; border-radius:50%; background:var(--dot,var(--accent)); animation:breathe var(--t) ease-in-out infinite, arrive .5s cubic-bezier(.2,1.6,.4,1); }
 .dots.idle i { background:none; border:1.5px solid var(--soft); animation:none; opacity:.6; }
 @keyframes breathe { 50% { opacity:.35; } }
 @keyframes arrive { from { transform:scale(0); } }
 ::slotted(h2) { margin:0 !important; padding:0 !important; border:0 !important; white-space:nowrap; }
 .soft { color:var(--soft); }
-.map { --cell:.72em; --gap:.18em; display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,var(--cell)); grid-auto-columns:var(--cell); gap:var(--gap); margin-top:1em; touch-action:pan-y; cursor:default; }
-.map i { border-radius:28%; background:var(--empty); transition:background .3s; }
+.chart { display:grid; justify-content:var(--align); }
+.map { display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,var(--cell)); grid-auto-columns:var(--cell); gap:var(--gap); margin-top:1em; touch-action:pan-y; cursor:default; }
+.map i { border-radius:var(--radius); background:var(--empty); transition:background .3s; }
 .map .lx { opacity:.5; }
-.map .l1 { background:color-mix(in oklab,var(--accent) 26%,var(--empty)); }
-.map .l2 { background:color-mix(in oklab,var(--accent) 50%,var(--empty)); }
-.map .l3 { background:color-mix(in oklab,var(--accent) 75%,var(--empty)); }
-.map .l4 { background:var(--accent); }
+.map .l1 { background:var(--level-1,color-mix(in oklab,var(--accent) 26%,var(--empty))); }
+.map .l2 { background:var(--level-2,color-mix(in oklab,var(--accent) 50%,var(--empty))); }
+.map .l3 { background:var(--level-3,color-mix(in oklab,var(--accent) 75%,var(--empty))); }
+.map .l4 { background:var(--level-4,var(--accent)); }
 .map .on { outline:2px solid currentColor; outline-offset:1px; }
-.months { position:relative; height:1.5em; margin-top:.4em; font-size:.8em; line-height:1.5; }
+.months { position:relative; height:1.2em; margin-top:.35em; line-height:1.2; }
 .months span { position:absolute; }
-.tools { display:flex; flex-wrap:wrap; gap:0 1.4em; margin-top:.5em; }
+.months small { font-size:.8em; }
+.tools { display:flex; justify-content:var(--align); flex-wrap:wrap; gap:0 1.4em; margin-top:.5em; }
 button { all:unset; cursor:pointer; padding:.3em 0; transition:opacity .2s; }
 button b { font-weight:500; }
 .tools.picked button:not([aria-pressed=true]) { opacity:.45; }
@@ -50,18 +53,23 @@ button:focus-visible, .map:focus-visible { outline:2px solid var(--accent); outl
 
 const html = `<style>${css}</style>
 <section aria-label="AI usage">
-  <p class="now"><span class="dots" aria-hidden="true"></span><span id="agents"></span></p>
+  <p class="now" part="agents"><span class="dots" aria-hidden="true"></span><span id="agents"></span></p>
   <slot></slot>
-  <p class="soft" id="caption"></p>
-  <div class="map" tabindex="0" role="img"></div>
-  <div class="months soft" aria-hidden="true"></div>
-  <div class="tools" role="group" aria-label="Show one tool"></div>
+  <p class="soft" id="caption" part="caption"></p>
+  <div class="chart">
+    <div class="map" part="map" tabindex="0" role="img"></div>
+    <div class="months soft" part="months" aria-hidden="true"></div>
+  </div>
+  <div class="tools" part="tools" role="group" aria-label="Show one tool"></div>
   <span class="off" id="say" aria-live="polite"></span>
 </section>`
 
 class HeadCount extends HTMLElement {
   #state; #skew = 0; #sums; #map; #tool; #picked = null; #weeks; #fitted; #lost = 0
   #shown = 0; #from = 0; #to = 0; #began = 0; #stops = []
+
+  static observedAttributes = ['weeks', 'week-start']
+  attributeChangedCallback() { if (this.#state) this.#render() }
 
   connectedCallback() {
     const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' })
@@ -158,7 +166,7 @@ class HeadCount extends HTMLElement {
     const c = this.#map.cells[this.#picked], s = this.#sums, who = this.#tool ? `${nameOf(this.#tool)} ` : ''
     const n = c ? c.n : this.#tool ? s.tools[this.#tool] : this.#shown
     this.total.textContent = n.toLocaleString('en-US')
-    this.#fit()
+    if (!c && !this.#tool) this.#fit()
     this.$('#caption').textContent = c ? `${who}tokens on ${date(c.day, { weekday: 'long', month: 'long', day: 'numeric' })}`
       : !s.since ? 'tokens'
       : this.#tool ? `${who}tokens since ${date(s.first[this.#tool], { month: 'long', day: 'numeric' })}`
@@ -206,17 +214,20 @@ class HeadCount extends HTMLElement {
 
   #days() {
     // Squares keep to the size of the text, so the width decides how many weeks fit.
-    const box = this.$('.map'), em = parseFloat(getComputedStyle(box).fontSize)
-    const weeks = Math.min(53, Math.max(8, Math.floor((box.clientWidth / em + .18) / .9)))
-    const map = this.#map = heat(this.#state, { tool: this.#tool, weeks })
+    const box = this.$('.map'), style = getComputedStyle(box)
+    const cell = parseFloat(style.gridAutoColumns), gap = parseFloat(style.columnGap)
+    const fit = Math.max(4, Math.floor((this.$('section').clientWidth + gap) / (cell + gap)))
+    const weeks = Math.min(fit, Math.max(1, Math.trunc(this.getAttribute('weeks')) || 53))
+    const map = this.#map = heat(this.#state, { tool: this.#tool, weeks, sunday: this.getAttribute('week-start') === 'sunday' })
     const id = map.cells[0].day + map.cells.length
     if (this.#weeks !== id) {
       this.#weeks = id
       this.#picked = null
       box.replaceChildren(...map.cells.map(() => make('i', {})))
       this.$('.months').replaceChildren(...map.months.map(m => {
-        const span = make('span', { textContent: m.name })
-        span.style.left = `${m.week * .9 / .8}em`
+        const span = make('span', {})
+        span.append(make('small', { textContent: m.name }))
+        span.style.left = `calc(${m.week} * (var(--cell) + var(--gap)))`
         return span
       }))
     }
@@ -227,6 +238,9 @@ class HeadCount extends HTMLElement {
 
   #pick(i) {
     if (!this.#map || i === this.#picked) return
+    // Hold the caption's height, so the map doesn't move under the pointer if the words wrap differently.
+    if (this.#picked == null) this.$('#caption').style.minHeight = `${this.$('#caption').offsetHeight}px`
+    if (i == null) this.$('#caption').style.minHeight = ''
     const cells = this.$('.map').children
     cells[this.#picked]?.classList.remove('on')
     this.#picked = i

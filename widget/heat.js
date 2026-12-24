@@ -18,16 +18,16 @@ export function short(n) {
   return String(n)
 }
 
-/** Whole weeks ending today, Monday first. Colour follows the square root of the day's tokens,
+/** Whole weeks ending today, Monday first unless told otherwise. Colour follows the square root of the day's tokens,
  *  so a huge day stands out and a small one still shows. Days before the first are level x. */
-export function heat({ days, today }, { tool, weeks: want } = {}) {
+export function heat({ days, today }, { tool, weeks: want, sunday } = {}) {
   const count = d => Object.entries(days[d] ?? {}).reduce((a, [t, n]) => a + (!tool || t === tool ? n : 0), 0)
   const end = Date.parse(today)
-  const monday = t => t - ((new Date(t).getUTCDay() + 6) % 7) * DAY
+  const weekOf = t => t - ((new Date(t).getUTCDay() + (sunday ? 0 : 6)) % 7) * DAY
   const first = Math.min(end, ...Object.keys(days).map(Date.parse))
-  const span = (monday(end) - monday(first)) / (7 * DAY) + 1
+  const span = (weekOf(end) - weekOf(first)) / (7 * DAY) + 1
   const weeks = want ?? Math.min(53, Math.max(26, span))
-  const start = monday(end) - (weeks - 1) * 7 * DAY
+  const start = weekOf(end) - (weeks - 1) * 7 * DAY
   const cells = []
   for (let t = start; t <= end; t += DAY) cells.push({ day: iso(t), n: count(iso(t)), week: Math.floor((t - start) / (7 * DAY)), row: ((t - start) / DAY) % 7 })
   const active = cells.map(c => c.n).filter(Boolean).sort((a, b) => a - b)
