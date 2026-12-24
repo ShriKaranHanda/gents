@@ -44,7 +44,6 @@ h1 { font-size: clamp(min(42px, 12vw), 4.9vw, 78px); }
 .dragon { position: absolute; z-index: 1; left: 0; top: -7.8%; width: 100%; height: auto; aspect-ratio: 1000 / 1080; filter: drop-shadow(12px 20px 14px rgb(5 7 90 / .45)); pointer-events: none; }
 .front { z-index: 3; filter: drop-shadow(8px 14px 8px rgb(5 7 60 / .4)); }
 .card { position: absolute; z-index: 2; left: 9%; top: 27%; width: 76%; container-type: inline-size; }
-.card > p { position: absolute; bottom: 100%; left: 4px; margin-bottom: 12px; font-size: .9375rem; color: var(--pale); }
 .card a-gents { --accent: var(--blue); --level-1: #abaee6; --level-2: #7a7ee0; --level-3: #464bdc; --soft: #5b5e7c; --empty: #e1e2e8; --cell: 2.95cqw; --gap: .78cqw; display: block; padding: 7.2cqw 7.2cqw 6.2cqw; border-radius: 6.2cqw; background: #fcfcfe; color: var(--ink); font-size: max(3.2cqw, 13px); box-shadow: 0 30px 60px rgb(4 6 80 / .38); }
 .card a-gents h2 { font-size: 11.6cqw; letter-spacing: -.045em; line-height: 1.12; }
 
