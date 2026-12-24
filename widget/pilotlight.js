@@ -1,10 +1,10 @@
 // <pilot-light src="https://your-relay"></pilot-light>
-import { Flames } from './flames.js'
 import { heat, nameOf, short, totals } from './heat.js'
 
 const HERE = new URL('.', import.meta.url).origin
-const full = n => Math.round(n).toLocaleString('en-US')
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
+const date = (day, options) => new Date(day).toLocaleDateString('en', { timeZone: 'UTC', ...options })
+const make = (tag, props) => Object.assign(document.createElement(tag), props)
 
 function ago(ms) {
   const m = Math.round(ms / 60_000)
@@ -14,97 +14,81 @@ function ago(ms) {
   return `${plural(Math.round(m / 1440), 'day')} ago`
 }
 
+// One accent does everything: the living dots and the four strengths of a day.
 const css = `
-:host { --ink:#f3f6ff; --soft:#a3abd6; --panel:#090b26; --h0:rgb(150 165 255/.10); --h1:#232da6; --h2:#3250f2; --h3:#6f9bff; --h4:#d9ecff;
-  display:block; container-type:inline-size; color:var(--ink); font-size:15px; line-height:1.45; font-weight:400; font-family:var(--pilotlight-font,inherit); font-variant-numeric:tabular-nums; text-align:left; }
-:host([theme=paper]) { --ink:#0d0f2b; --soft:#5b5e7c; --panel:transparent; --h0:#e9ebf5; --h1:#b9c6ff; --h2:#7690ff; --h3:#3547ee; --h4:#10138f; }
+:host { --accent:light-dark(#0071e3,#2997ff); --soft:light-dark(#6e6e73,#98989d); --empty:light-dark(#f0f0f3,#1f1f22);
+  display:block; container-type:inline-size; text-align:left; font-size:17px; line-height:1.4; font-variant-numeric:tabular-nums; }
 * { box-sizing:border-box; margin:0; }
-.box { position:relative; background:var(--panel); border-radius:var(--pilotlight-radius,12px); padding:0 24px 20px; overflow:hidden; }
-:host([theme=paper]) .box { padding-inline:0; }
-.fire { position:relative; margin-inline:-24px; height:176px; transition:height .9s cubic-bezier(.3,0,.1,1); }
-.fire.idle { height:112px; }
-:host([theme=paper]) .fire { margin-inline:0; }
-canvas { position:absolute; inset:0; width:100%; height:100%; }
-.bar { position:absolute; left:24px; right:24px; bottom:19px; height:1px; background:linear-gradient(90deg,transparent,rgb(140 160 255/.5) 8%,rgb(140 160 255/.5) 92%,transparent); }
-:host([theme=paper]) .bar { background:linear-gradient(90deg,transparent,rgb(20 26 215/.35) 8%,rgb(20 26 215/.35) 92%,transparent); }
-.big { font-size:30px; line-height:1.15; font-weight:500; font-family:var(--pilotlight-display,inherit); letter-spacing:-.015em; text-wrap:balance; }
+.now { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; min-height:24px; }
+.dots { display:flex; flex-wrap:wrap; gap:6px; }
+.dots i { width:12px; height:12px; border-radius:50%; background:var(--accent); animation:breathe var(--t) ease-in-out infinite, arrive .5s cubic-bezier(.2,1.6,.4,1); }
+.dots.idle i { background:none; border:1.5px solid var(--soft); animation:none; opacity:.6; }
+@keyframes breathe { 50% { opacity:.35; } }
+@keyframes arrive { from { transform:scale(0); } }
+.total { margin-top:14px; font-size:min(70px,12.1cqi); line-height:1.05; font-weight:600; letter-spacing:-.035em; white-space:nowrap; font-family:var(--pilotlight-display,inherit); }
 .soft { color:var(--soft); }
-.now .soft { margin-top:4px; }
-.sum { margin-top:26px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:4px 24px; }
-.sum .big b { font-weight:inherit; }
-.pick { display:flex; flex-wrap:wrap; gap:0 18px; margin:20px 0 10px -1px; }
-button { all:unset; cursor:pointer; color:var(--soft); padding:5px 1px; border-bottom:1.5px solid transparent; }
-button b { font-weight:500; color:inherit; }
-button:hover, button[aria-pressed=true] { color:var(--ink); }
-button[aria-pressed=true] { border-color:currentColor; }
-button:focus-visible, svg:focus-visible { outline:2px solid var(--h3); outline-offset:3px; border-radius:3px; }
-svg { display:block; width:100%; height:auto; overflow:visible; touch-action:pan-y; }
-rect { transition:fill .4s; }
-.lx{fill:var(--h0);opacity:.45} .l0{fill:var(--h0)} .l1{fill:var(--h1)} .l2{fill:var(--h2)} .l3{fill:var(--h3)} .l4{fill:var(--h4)}
-.on { stroke:var(--ink); stroke-width:1.5; }
-.foot { display:flex; justify-content:space-between; gap:16px; margin-top:12px; font-size:13px; min-height:19px; }
-.key { display:flex; align-items:center; gap:3px; flex:none; }
-.key i { width:10px; height:10px; border-radius:2px; } .key i:first-of-type { margin-left:5px; } .key i:last-of-type { margin-right:5px; }
-.k0{background:var(--h0)} .k1{background:var(--h1)} .k2{background:var(--h2)} .k3{background:var(--h3)} .k4{background:var(--h4)}
+.caption { margin-top:6px; min-height:1.4em; }
+.map { display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,auto); grid-auto-columns:1fr; gap:min(4px,.8cqi); margin-top:32px; touch-action:pan-y; cursor:default; }
+.map i { aspect-ratio:1; border-radius:28%; background:var(--empty); transition:background .3s; }
+.map .lx { opacity:.5; }
+.map .l1 { background:color-mix(in oklab,var(--accent) 22%,var(--empty)); }
+.map .l2 { background:color-mix(in oklab,var(--accent) 48%,var(--empty)); }
+.map .l3 { background:color-mix(in oklab,var(--accent) 74%,var(--empty)); }
+.map .l4 { background:var(--accent); }
+.map .on { outline:2px solid currentColor; outline-offset:1px; }
+.months { position:relative; height:18px; margin-top:8px; font-size:13px; }
+.months span { position:absolute; }
+.tools { display:flex; flex-wrap:wrap; gap:0 24px; margin-top:20px; }
+button { all:unset; cursor:pointer; padding:8px 0; color:var(--soft); transition:color .2s; }
+button b { font-weight:500; color:light-dark(#1d1d1f,#f5f5f7); }
+.tools.picked button:not([aria-pressed=true]) { opacity:.45; }
+button:focus-visible, .map:focus-visible { outline:2px solid var(--accent); outline-offset:4px; border-radius:4px; }
 .off { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-@container (max-width:430px) { .box { padding-inline:18px; } .fire { margin-inline:-18px; height:150px; } .fire.idle { height:100px; } .bar { left:18px; right:18px; } .big { font-size:23px; } }
-@media (prefers-reduced-motion:reduce) { rect, .fire { transition:none; } }
+@media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
 `
 
 const html = `<style>${css}</style>
-<section class="box" aria-label="AI usage">
-  <div class="fire" aria-hidden="true"><canvas></canvas><div class="bar"></div></div>
-  <div class="now"><p class="big" id="agents">&nbsp;</p><p class="soft" id="which">&nbsp;</p></div>
-  <div class="sum"><p class="big"><b id="total"></b> tokens</p><p class="soft" id="today"></p></div>
-  <p class="soft" id="fresh"></p>
-  <div class="pick" role="group" aria-label="Show"></div>
-  <svg tabindex="0" role="img"></svg>
-  <div class="foot soft"><span id="read" aria-live="polite"></span><span class="key" aria-hidden="true">Less<i class="k0"></i><i class="k1"></i><i class="k2"></i><i class="k3"></i><i class="k4"></i>More</span></div>
+<section aria-label="AI usage">
+  <p class="now"><span class="dots" aria-hidden="true"></span><span id="agents"></span></p>
+  <p class="total" id="total"></p>
+  <p class="soft caption" id="caption"></p>
+  <div class="map" tabindex="0" role="img"></div>
+  <div class="months soft" aria-hidden="true"></div>
+  <div class="tools" role="group" aria-label="Show one tool"></div>
+  <span class="off" id="say" aria-live="polite"></span>
 </section>`
 
 class PilotLight extends HTMLElement {
-  #state; #skew = 0; #tool; #picked; #shown = 0; #from = 0; #to = 0; #began = 0; #stops = []; #weeks; #map
+  #state; #skew = 0; #sums; #map; #tool; #picked = null; #weeks
+  #shown = 0; #from = 0; #to = 0; #began = 0; #stops = []
 
   connectedCallback() {
     const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' })
     root.innerHTML = html
     this.$ = s => root.querySelector(s)
-    this.flames = new Flames(this.$('canvas'))
-    const still = matchMedia('(prefers-reduced-motion: reduce)')
-    const svg = this.$('svg')
-
-    svg.addEventListener('pointermove', e => this.#point(e))
-    svg.addEventListener('pointerdown', e => this.#point(e))
-    svg.addEventListener('pointerleave', e => e.pointerType === 'mouse' && this.#pick(null))
-    svg.addEventListener('blur', () => this.#pick(null))
-    svg.addEventListener('keydown', e => {
+    this.#weeks = null
+    const map = this.$('.map')
+    const point = e => {
+      const i = [...map.children].indexOf(root.elementFromPoint(e.clientX, e.clientY))
+      if (i >= 0) this.#pick(i)
+    }
+    map.addEventListener('pointermove', point)
+    map.addEventListener('pointerdown', point)
+    map.addEventListener('pointerleave', () => this.#pick(null))
+    map.addEventListener('blur', () => this.#pick(null))
+    map.addEventListener('keydown', e => {
       const step = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key]
       if (!step || !this.#map) return
       e.preventDefault()
       const last = this.#map.cells.length - 1
       this.#pick(Math.min(last, Math.max(0, this.#picked == null ? last : this.#picked + step)))
+      this.$('#say').textContent = `${this.$('#total').textContent} ${this.$('#caption').textContent}`
     })
-
-    let frame, before
-    const tick = ms => {
-      const dt = before ? Math.min((ms - before) / 1000, .1) : 0
-      before = ms
-      this.#count(ms)
-      this.flames.draw(ms / 1000, dt, this.getAttribute('theme') === 'paper')
-      frame = requestAnimationFrame(tick)
-    }
-    const redraw = this.redraw = () => { if (still.matches) { this.#count(Infinity); this.flames.draw(4, Infinity, this.getAttribute('theme') === 'paper') } }
-    const seen = new IntersectionObserver(([e]) => {
-      cancelAnimationFrame(frame)
-      before = 0
-      if (e.isIntersecting && !still.matches) frame = requestAnimationFrame(tick)
-      else redraw()
-    })
-    seen.observe(this)
-    const resized = new ResizeObserver(() => { this.#state && this.#render(); redraw() })
+    const resized = new ResizeObserver(() => this.#state && this.#render())
     resized.observe(this)
-    const clock = setInterval(() => this.#state && this.#words(), 15_000)
-    this.#stops = [() => cancelAnimationFrame(frame), () => seen.disconnect(), () => resized.disconnect(), () => clearInterval(clock)]
+    const clock = setInterval(() => this.#state && this.#now(), 15_000)
+    const count = setInterval(() => this.#count(), 100)
+    this.#stops = [() => resized.disconnect(), () => clearInterval(clock), () => clearInterval(count)]
     if (this.getAttribute('src') !== 'none') this.#connect()
   }
 
@@ -129,135 +113,107 @@ class PilotLight extends HTMLElement {
     this.#skew = state.now - Date.now()
     this.#state = { ...state, days: { ...this.#state?.days, ...state.days } }
     this.#render()
-    this.redraw()
   }
 
-  // The relay says so, or we've heard nothing for too long ourselves.
+  // The relay says so, and we've heard from it lately ourselves.
   #live() { return this.#state.live && Date.now() + this.#skew - this.#state.seen < 100_000 }
 
   #render() {
-    const s = this.#state
-    const sums = totals(s)
+    this.#sums = totals(this.#state)
     // The count climbs between two numbers that were both really reported, never past the last one.
-    if (sums.all !== this.#to) {
-      this.#from = this.#to && this.#live() ? this.#shown : sums.all
-      this.#to = sums.all
+    if (this.#sums.all !== this.#to) {
+      this.#from = this.#to && this.#live() ? this.#shown : this.#sums.all
+      this.#to = this.#sums.all
       this.#began = performance.now()
     }
-    this.#words(sums)
-    this.#burner()
-    this.#grid(sums)
+    this.#now()
+    this.#tools()
+    this.#days()
+    this.#headline()
   }
 
-  #count(ms) {
-    if (!this.#to) return
-    const k = Math.min(1, Math.max(0, (ms - this.#began) / 45_000))
-    const n = Math.round(this.#from + (this.#to - this.#from) * k)
-    if (n === this.#shown && this.$('#total').textContent) return
-    this.#shown = n
-    this.$('#total').textContent = full(n)
-  }
-
-  #words(sums = totals(this.#state)) {
+  #now() {
     const s = this.#state, live = this.#live(), agents = live ? s.agents : []
-    const by = Object.groupBy(agents, a => a.tool)
-    const helpers = agents.filter(a => a.helper).length
-    const since = s.worked ? ago(s.now + (Date.now() + this.#skew - s.now) - s.worked) : null
-    this.$('#agents').textContent = agents.length ? `${plural(agents.length, 'agent')} working right now` : live ? 'No agents working right now' : 'The computer is asleep'
-    this.$('#which').textContent = agents.length
-      ? Object.entries(by).map(([t, a]) => `${a.length} ${nameOf(t)}`).join(', ') + (helpers ? `, including ${plural(helpers, 'helper')} started by other agents` : '')
-      : since ? `The last one finished ${since}` : 'Waiting for the first one'
-    this.$('#today').textContent = sums.today ? `${short(sums.today)} today` : ''
-    this.$('#fresh').textContent = sums.since
-      ? `Since ${new Date(sums.since).toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}. ${short(sums.fresh)} new, the rest re-read from cache.` : ''
-    if (!live && this.flames.lit.length > 1) this.#burner()
+    const dots = this.$('.dots')
+    dots.classList.toggle('idle', !agents.length)
+    const n = Math.min(agents.length, 40) || 1
+    while (dots.children.length > n) dots.lastChild.remove()
+    while (dots.children.length < n) dots.append(make('i', {}))
+    // Each dot breathes at its agent's pace: 3.6 seconds when slow, 1.2 when racing.
+    agents.slice(0, n).forEach((a, i) => {
+      const t = `${(3.6 - 2.4 * Math.min(1, Math.max(0, (Math.log10(a.pace + 1) - 3.5) / 3))).toFixed(1)}s`
+      if (dots.children[i].style.getPropertyValue('--t') !== t) dots.children[i].style.setProperty('--t', t)
+    })
+    this.$('#agents').textContent = agents.length ? `${plural(agents.length, 'agent')} working now`
+      : `${live ? 'No agents working' : 'Computer asleep'}${s.worked ? `. Last one ${ago(Date.now() + this.#skew - s.worked)}` : ''}`
   }
 
-  #burner() {
-    const agents = this.#live() ? this.#state.agents.slice(0, 24) : []
-    const box = this.$('.fire'), width = box.clientWidth, high = width < 430 ? 130 : 156
-    box.classList.toggle('idle', !agents.length)
-    if (!agents.length) return this.flames.set([{ key: 'pilot', x: width / 2, h: 44, w: 8 }])
-    // Agents of one tool stand together, with a gap before the next tool.
-    const seats = []
-    let at = 0
-    agents.forEach((a, i) => { if (i) at += a.tool === agents[i - 1].tool ? 1 : 1.5; seats.push(at) })
-    const pitch = Math.min(74, (width - 90) / Math.max(1, at)), left = (width - at * pitch) / 2
-    const seen = {}
-    this.flames.set(agents.map((a, i) => {
-      const n = seen[a.tool] = (seen[a.tool] ?? 0) + 1
-      // Pace spans thousands to millions of tokens a minute, so height follows its logarithm.
-      const pace = Math.min(1, Math.max(0, (Math.log10(a.pace + 1) - 3.5) / 3))
-      const h = high * (.46 + .42 * pace) * (a.helper ? .8 : 1)
-      return { key: a.tool + n, x: left + seats[i] * pitch, h, w: Math.min(h * .19, pitch * .46) }
-    }))
+  // One headline for whatever you're looking at: everything, one tool, or one day.
+  #headline() {
+    const c = this.#map.cells[this.#picked], s = this.#sums, who = this.#tool ? `${nameOf(this.#tool)} ` : ''
+    const n = c ? c.n : this.#tool ? s.tools[this.#tool] : this.#shown
+    this.$('#total').textContent = n.toLocaleString('en-US')
+    this.$('#caption').textContent = c ? `${who}tokens on ${date(c.day, { weekday: 'long', month: 'long', day: 'numeric' })}`
+      : !s.since ? 'tokens'
+      : this.#tool ? `${who}tokens since ${date(s.first[this.#tool], { month: 'long', day: 'numeric' })}`
+      : `tokens since ${date(s.since, { month: 'long', day: 'numeric' })}. ${short(s.fresh)} new, the rest cached.`
   }
 
-  #grid(sums) {
-    const tools = Object.entries(sums.tools).sort((a, b) => b[1] - a[1])
-    if (this.#tool && !sums.tools[this.#tool]) this.#tool = undefined
-    const row = this.$('.pick')
-    const wanted = tools.length > 1 ? [[undefined, sums.all], ...tools] : []
-    if (row.children.length !== wanted.length) {
-      row.replaceChildren(...wanted.map(([tool]) => {
-        const b = document.createElement('button')
-        b.dataset.tool = tool ?? ''
-        b.onclick = () => { this.#tool = tool; this.#render() }
+  #count() {
+    const k = Math.min(1, (performance.now() - this.#began) / 45_000)
+    const n = Math.round(this.#from + (this.#to - this.#from) * k)
+    if (n === this.#shown || !this.#map) return
+    this.#shown = n
+    if (this.#picked == null && !this.#tool) this.#headline()
+  }
+
+  #tools() {
+    const tools = Object.entries(this.#sums.tools).sort((a, b) => b[1] - a[1])
+    const row = this.$('.tools')
+    row.hidden = tools.length < 2
+    if (row.hidden || !this.#sums.tools[this.#tool]) this.#tool = undefined
+    if (row.children.length !== tools.length) {
+      row.replaceChildren(...tools.map(() => {
+        const b = make('button', { onclick: () => { this.#tool = this.#tool === b.dataset.tool ? undefined : b.dataset.tool; this.#render() } })
+        b.append(make('b', {}), ' ', make('span', {}))
         return b
       }))
     }
-    row.hidden = !wanted.length
-    for (const b of row.children) {
-      const tool = b.dataset.tool
-      b.setAttribute('aria-pressed', String((this.#tool ?? '') === tool))
-      b.textContent = tool ? `${nameOf(tool)} ${short(sums.tools[tool])}` : 'All'
-    }
+    tools.forEach(([tool, n], i) => {
+      const b = row.children[i]
+      b.dataset.tool = tool
+      b.setAttribute('aria-pressed', String(tool === this.#tool))
+      b.firstChild.textContent = nameOf(tool)
+      b.lastChild.textContent = short(n)
+    })
+    row.classList.toggle('picked', !!this.#tool)
+  }
 
-    const narrow = this.clientWidth < 430
-    const map = this.#map = heat(this.#state, { tool: this.#tool, weeks: narrow ? 20 : undefined })
-    const pitch = 100, size = 82, top = 95 * (map.weeks / 26)
-    const svg = this.$('svg')
-    const make = (tag, attrs) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e }
-    const W = map.weeks * pitch - (pitch - size), H = top + 7 * pitch - (pitch - size)
-    if (this.#weeks !== map.weeks + map.cells[0].day + map.cells.length) {
-      this.#weeks = map.weeks + map.cells[0].day + map.cells.length
-      svg.setAttribute('viewBox', `0 0 ${W} ${H}`)
-      svg.replaceChildren(
-        ...map.months.map(m => { const t = make('text', { x: m.week * pitch, y: top * .62, fill: 'var(--soft)' }); t.textContent = m.name; return t }),
-        ...map.cells.map(c => make('rect', { x: c.week * pitch, y: top + c.row * pitch, width: size, height: size, rx: 16 })))
+  #days() {
+    const map = this.#map = heat(this.#state, { tool: this.#tool, weeks: this.clientWidth < 430 ? 20 : undefined })
+    const box = this.$('.map'), id = map.cells[0].day + map.cells.length
+    if (this.#weeks !== id) {
+      this.#weeks = id
+      this.#picked = null
+      box.replaceChildren(...map.cells.map(() => make('i', {})))
+      this.$('.months').replaceChildren(...map.months.map(m => {
+        const span = make('span', { textContent: m.name })
+        span.style.left = `${m.week / map.weeks * 100}%`
+        return span
+      }))
     }
-    const scale = W / (svg.clientWidth || 528)
-    for (const t of svg.querySelectorAll('text')) t.setAttribute('font-size', 12.5 * scale)
-    this.rects = svg.querySelectorAll('rect')
-    map.cells.forEach((c, i) => this.rects[i].setAttribute('class', `l${c.level}${i === this.#picked ? ' on' : ''}`))
-    this.rects.forEach(r => r.style.setProperty('stroke-width', 1.5 * scale))
+    map.cells.forEach((c, i) => { box.children[i].className = `l${c.level}${i === this.#picked ? ' on' : ''}` })
     const best = map.cells.reduce((a, b) => (b.n > a.n ? b : a))
-    const active = map.cells.filter(c => c.n).length
-    svg.setAttribute('aria-label', `Tokens per day. ${plural(active, 'active day')}. The biggest was ${this.#say(best)}. Use the arrow keys to read each day.`)
-    this.#pick(this.#picked, best)
+    box.setAttribute('aria-label', `Tokens per day. ${plural(map.cells.filter(c => c.n).length, 'active day')}, the biggest ${date(best.day, { month: 'long', day: 'numeric' })} with ${short(best.n)}. Use the arrow keys to read each day.`)
   }
 
-  #say(c) {
-    const day = new Date(c.day).toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
-    return `${day}: ${c.n ? `${short(c.n)} tokens` : 'none'}`
-  }
-
-  #pick(i, best) {
-    if (!this.#map) return
-    if (this.#picked != null) this.rects[this.#picked]?.classList.remove('on')
-    this.#picked = i ?? null
-    if (i != null) this.rects[i]?.classList.add('on')
-    best ??= this.#map.cells.reduce((a, b) => (b.n > a.n ? b : a))
-    const c = this.#map.cells[i]
-    this.$('#read').textContent = c ? this.#say(c) : best.n ? `Biggest day: ${this.#say(best).replace(':', ',')}` : ''
-  }
-
-  #point(e) {
-    if (!this.#map) return
-    const r = this.$('svg').getBoundingClientRect(), pitch = r.width / (this.#map.weeks - .18)
-    const week = Math.floor((e.clientX - r.left) / pitch), row = Math.floor((e.clientY - (r.bottom - 6.82 * pitch)) / pitch)
-    const i = row < 0 || row > 6 ? -1 : week * 7 + row
-    this.#pick(this.#map.cells[i] ? i : null)
+  #pick(i) {
+    if (!this.#map || i === this.#picked) return
+    const cells = this.$('.map').children
+    cells[this.#picked]?.classList.remove('on')
+    this.#picked = i
+    cells[i]?.classList.add('on')
+    this.#headline()
   }
 }
 

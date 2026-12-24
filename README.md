@@ -2,9 +2,9 @@
 
 A live widget for your website that shows how much AI you use.
 
-- **One flame for every agent working right now.** The more tokens it gets through, the taller it burns. When nothing is running, the pilot light stays on.
+- **One dot for every agent working right now**, breathing faster the more tokens it gets through.
 - **Every token you've used**, climbing while you work.
-- **A heat map of your days**, for all your tools or one at a time.
+- **A heat map of your days.** Move over it and the headline becomes that day. Tap a tool to see it alone.
 
 It reads the logs Claude Code and Codex already keep on your computer. Token history also covers the other tools [ccusage](https://github.com/ccusage/ccusage) can read, including Gemini, Antigravity, Grok, OpenCode and Copilot.
 
@@ -33,13 +33,12 @@ For a GitHub README, use the image: `![AI usage](https://pilotlight.you.workers.
 
 ```css
 pilot-light {
-  --pilotlight-display: Georgia, serif; /* the two big lines */
-  --pilotlight-font: system-ui;
-  --pilotlight-radius: 8px;
+  --accent: #1318db; /* the dots and the heat map */
+  --pilotlight-display: Georgia, serif; /* the big number */
 }
 ```
 
-Add `theme="paper"` for flames on a light page with no panel. The colours are custom properties too: `--ink`, `--soft`, `--panel` and `--h0` to `--h4`.
+It has no box of its own. It takes your page's font and text colour, and follows its `color-scheme` for light and dark.
 
 ## What leaves your computer
 
@@ -57,7 +56,7 @@ What you do send is public: anyone can see it on your page.
 
 ## Add a tool
 
-If ccusage reads it, its tokens already show up. For its flames, add one entry to `tools` in [src/live.js](src/live.js): where its logs are, and how to tell from the last lines whether it's working.
+If ccusage reads it, its tokens already show up. For its agents, add one entry to `tools` in [src/live.js](src/live.js): where its logs are, and how to tell from the last lines whether it's working.
 
 ## Work on it
 

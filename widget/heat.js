@@ -41,7 +41,7 @@ export function heat({ days, today }, { tool, weeks: want } = {}) {
 
 /** Lifetime and today's tokens, overall and per tool. Fresh means not re-read from cache. */
 export function totals({ days, today }) {
-  const out = { all: 0, fresh: 0, today: 0, tools: {}, since: Object.keys(days).sort()[0] }
+  const out = { all: 0, fresh: 0, today: 0, tools: {}, first: {}, since: Object.keys(days).sort()[0] }
   for (const [day, byTool] of Object.entries(days)) {
     for (const [tool, n] of Object.entries(byTool)) {
       const s = sum(n)
@@ -49,6 +49,7 @@ export function totals({ days, today }) {
       out.fresh += s - n[3]
       out.tools[tool] = (out.tools[tool] ?? 0) + s
       if (day === today) out.today += s
+      if (!(out.first[tool] <= day)) out.first[tool] = day
     }
   }
   return out
