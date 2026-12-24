@@ -7,8 +7,8 @@ export function card(state) {
   const now = n ? `${n} agent${n === 1 ? '' : 's'} working now` : s.last ? `${s.last.n} agent${s.last.n === 1 ? '' : 's'} last time` : 'No agents yet'
   const dots = Array.from({ length: Math.min(n || s.last?.n || 1, 20) }, (_, i) => `<circle cx="${6 + i * 17}" cy="12" r="5.5" class="${n ? 'dot' : 'none'}" style="animation-delay:-${i * .4}s"/>`)
   const cells = map.cells.map(c => `<rect x="${c.week * 13.4}" y="${116 + c.row * 13.4}" width="10.8" height="10.8" rx="3" class="l${c.level}"/>`).join('')
-  const tools = Object.entries(sums.tools).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([t, x]) => `<tspan class="ink">${nameOf(t)}</tspan> ${short(x)}`).join('   ')
-  const title = `${sums.all.toLocaleString('en-US')} tokens`
+  const tools = Object.entries(sums.tools).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([t, x]) => `<tspan class="ink">${nameOf(t)}</tspan> ${short(x)}`).join('   ') + `   ${short(sums.all)} with cache. Self-reported.`
+  const title = `${sums.fresh.toLocaleString('en-US')} new tokens`
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 708 244" width="708" height="244" role="img" aria-label="${now}. ${title}.">
 <style>text{font:15px -apple-system,system-ui,sans-serif;fill:#6e6e73}.ink{fill:#1d1d1f}.big{font-size:48px;font-weight:600;letter-spacing:-2px}.dot,.l1,.l2,.l3,.l4{fill:#0071e3}.none{fill:none;stroke:#8e8e93}.l0,.lx{fill:#8e8e93;opacity:.14}.lx{opacity:.07}.l1{opacity:.24}.l2{opacity:.5}.l3{opacity:.75}
 .dot{animation:b 2.4s ease-in-out infinite}@keyframes b{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){.dot{animation:none}}@media(prefers-color-scheme:dark){text{fill:#98989d}.ink{fill:#f5f5f7}.dot,.l1,.l2,.l3,.l4{fill:#2997ff}}</style>

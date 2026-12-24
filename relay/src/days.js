@@ -21,18 +21,18 @@ export function clean(days) {
  *  and anything already reported live isn't counted again. */
 export const larger = (now, upload) => (!now || sum(upload) > sum(now) ? upload : now)
 
-/** What the public gets: one total per tool per day, and how much of everything was new.
- *  The split of a day into input, output and cache stays here. */
+/** What the public gets: new tokens per tool per day, and one grand total with cache.
+ *  New is everything except context re-read from cache. The finer split stays here. */
 export function combine(rows) {
   const days = {}
-  let fresh = 0
+  let all = 0
   for (const { day, tool, n } of rows) {
     const four = JSON.parse(n)
     const into = (days[day] ??= {})
-    into[tool] = (into[tool] ?? 0) + sum(four)
-    fresh += sum(four) - four[3]
+    into[tool] = (into[tool] ?? 0) + sum(four) - four[3]
+    all += sum(four)
   }
-  return { days, fresh }
+  return { days, all }
 }
 
 export const add = (now, tokens) => (now ? plus(now, tokens) : tokens)

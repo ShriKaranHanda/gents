@@ -54,7 +54,7 @@ test('history never shrinks a day, and live tokens are added on top', () => {
   assert.deepEqual(larger([5, 0, 0, 0], [3, 0, 0, 0]), [5, 0, 0, 0])
   assert.deepEqual(add(larger(undefined, [3, 0, 0, 0]), [1, 1, 1, 1]), [4, 1, 1, 1])
   const row = n => ({ day: '2026-12-24', tool: 'claude', n: JSON.stringify(n) })
-  assert.deepEqual(combine([row([1, 2, 3, 4]), row([1, 1, 1, 1])]), { days: { '2026-12-24': { claude: 14 } }, fresh: 9 }, 'the public sees totals, not the split')
+  assert.deepEqual(combine([row([1, 2, 3, 4]), row([1, 1, 1, 1])]), { days: { '2026-12-24': { claude: 9 } }, all: 14 }, 'the public sees totals, not the split')
 })
 
 test('a response written to the log twice is counted once', async () => {
@@ -82,16 +82,16 @@ test('connecting keeps your other settings, can be repeated, and can be undone',
 })
 
 test('the heat map ends today, and its days add up to the total', () => {
-  const state = { now: Date.now(), agents: [], last: { n: 3, at: 1 }, today: '2026-12-24', days: { '2026-08-18': { codex: 6 }, '2026-12-17': { codex: 900, claude: 100 }, '2026-12-24': { claude: 20 } }, fresh: 1000 }
+  const state = { now: Date.now(), agents: [], last: { n: 3, at: 1 }, today: '2026-12-24', days: { '2026-08-18': { codex: 6 }, '2026-12-17': { codex: 900, claude: 100 }, '2026-12-24': { claude: 20 } }, all: 9e6 }
   const { cells, weeks } = heat(state)
   assert.equal(weeks, 26)
   assert.equal(cells.at(-1).day, '2026-12-24')
   assert.equal(cells[0].row, 0)
-  assert.equal(cells.reduce((a, c) => a + c.n, 0), totals(state).all)
+  assert.equal(cells.reduce((a, c) => a + c.n, 0), totals(state).fresh)
   assert.equal(cells.find(c => c.day === '2026-12-17').level, 4)
   assert.equal(heat(state, { tool: 'claude' }).cells.find(c => c.day === '2026-12-17').n, 100)
   assert.equal(short(11_179_402_526), '11.2B')
   assert.equal(short(999_999_999), '1B')
-  assert.match(card(state), /^<svg[\s\S]*1,026 tokens[\s\S]*<\/svg>$/)
+  assert.match(card(state), /^<svg[\s\S]*1,026 new tokens[\s\S]*<\/svg>$/)
   assert.match(card({ ...state, days: {}, last: null }), /^<svg/)
 })

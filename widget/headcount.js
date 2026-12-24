@@ -1,4 +1,5 @@
 // <head-count src="https://your-relay"></head-count>
+// Whatever the relay sends is shown as text and numbers, never run or parsed as HTML.
 import { heat, nameOf, short, totals } from './heat.js'
 
 const HERE = new URL('.', import.meta.url).origin
@@ -95,7 +96,7 @@ class HeadCount extends HTMLElement {
   disconnectedCallback() { for (const stop of this.#stops) stop() }
 
   #connect() {
-    const base = new URL(this.getAttribute('src') || HERE, location.href)
+    const base = new URL(this.getAttribute('src') || HERE, location.href) // src, when the script is hosted elsewhere
     let ws, timer, tries = 0, over = false
     const start = () => {
       const url = new URL('/live', base)
@@ -121,9 +122,9 @@ class HeadCount extends HTMLElement {
   #render() {
     this.#sums = totals(this.#state)
     // The count climbs between two numbers that were both really reported, never past the last one.
-    if (this.#sums.all !== this.#to) {
-      this.#from = this.#to && this.#live() ? this.#shown : this.#sums.all
-      this.#to = this.#sums.all
+    if (this.#sums.fresh !== this.#to) {
+      this.#from = this.#to && this.#live() ? this.#shown : this.#sums.fresh
+      this.#to = this.#sums.fresh
       this.#began = performance.now()
     }
     this.#now()
@@ -154,10 +155,10 @@ class HeadCount extends HTMLElement {
     const c = this.#map.cells[this.#picked], s = this.#sums, who = this.#tool ? `${nameOf(this.#tool)} ` : ''
     const n = c ? c.n : this.#tool ? s.tools[this.#tool] : this.#shown
     this.$('#total').textContent = n.toLocaleString('en-US')
-    this.$('#caption').textContent = c ? `${who}tokens on ${date(c.day, { weekday: 'long', month: 'long', day: 'numeric' })}`
-      : !s.since ? 'tokens'
-      : this.#tool ? `${who}tokens since ${date(s.first[this.#tool], { month: 'long', day: 'numeric' })}`
-      : `tokens since ${date(s.since, { month: 'long', day: 'numeric' })}. ${short(s.fresh)} new, the rest cached.`
+    this.$('#caption').textContent = c ? `new ${who}tokens on ${date(c.day, { weekday: 'long', month: 'long', day: 'numeric' })}`
+      : !s.since ? 'new tokens'
+      : this.#tool ? `new ${who}tokens since ${date(s.first[this.#tool], { month: 'long', day: 'numeric' })}`
+      : `new tokens since ${date(s.since, { month: 'long', day: 'numeric' })}. ${short(s.all)} with cache. Self-reported.`
   }
 
   #count() {
@@ -205,7 +206,7 @@ class HeadCount extends HTMLElement {
     }
     map.cells.forEach((c, i) => { box.children[i].className = `l${c.level}${i === this.#picked ? ' on' : ''}` })
     const best = map.cells.reduce((a, b) => (b.n > a.n ? b : a))
-    box.setAttribute('aria-label', `Tokens per day. ${plural(map.cells.filter(c => c.n).length, 'active day')}, the biggest ${date(best.day, { month: 'long', day: 'numeric' })} with ${short(best.n)}. Use the arrow keys to read each day.`)
+    box.setAttribute('aria-label', `New tokens per day. ${plural(map.cells.filter(c => c.n).length, 'active day')}, the biggest ${date(best.day, { month: 'long', day: 'numeric' })} with ${short(best.n)}. Use the arrow keys to read each day.`)
   }
 
   #pick(i) {

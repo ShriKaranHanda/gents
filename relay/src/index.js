@@ -7,11 +7,11 @@ import { follow, pace, read } from './events.js'
 const open = { 'access-control-allow-origin': '*' }
 
 const FRESH = 5_000
-let cached = { at: 0 } // each Cloudflare machine asks for the numbers at most once every five seconds
+let cached // each Cloudflare machine asks for the numbers about once every five seconds
 
 async function picture(site) {
-  if (Date.now() - cached.at > FRESH) cached = { at: Date.now(), state: site.state() }
-  try { return await cached.state } catch (e) { cached = { at: 0 }; throw e }
+  if (!cached || Date.now() - cached.at > FRESH) cached = { state: await site.state(), at: Date.now() }
+  return cached.state
 }
 
 export default {
