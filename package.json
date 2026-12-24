@@ -1,0 +1,17 @@
+{
+  "name": "pilotlight",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A live widget for your website that shows how much AI you use: agents working right now, every token, and a year of heat.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "pilotlight": "src/cli.js" },
+  "files": ["src", "widget", "relay/src", "relay/wrangler.jsonc"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "demo": "node demo/serve.js"
+  },
+  "dependencies": { "ccusage": "20.1.4" },
+  "devDependencies": { "wrangler": "^4.129.1" }
+}
