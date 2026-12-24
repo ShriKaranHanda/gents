@@ -167,7 +167,7 @@ class HeadCount extends HTMLElement {
     const n = c ? c.n : this.#tool ? s.tools[this.#tool] : this.#shown
     this.total.textContent = n.toLocaleString('en-US')
     if (!c && !this.#tool) this.#fit()
-    this.$('#caption').textContent = c ? `${who}tokens on ${date(c.day, { weekday: 'long', month: 'long', day: 'numeric' })}`
+    this.$('#caption').textContent = c ? `${who}tokens on ${date(c.day, { weekday: 'short', month: 'short', day: 'numeric' })}`
       : !s.since ? 'tokens'
       : this.#tool ? `${who}tokens since ${date(s.first[this.#tool], { month: 'long', day: 'numeric' })}`
       : `tokens since ${date(s.since, { month: 'long', day: 'numeric' })}`
