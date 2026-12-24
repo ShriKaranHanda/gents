@@ -26,7 +26,7 @@ nav .star { padding: 9px 16px 9px 13px; border-radius: 12px; background: #fff; c
 nav a:not(.star):hover, footer a:hover { text-decoration: underline; text-underline-offset: .25em; }
 main { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 24px 5vw; padding: 0 var(--side) 56px; }
 .pitch { flex: 1 1 400px; position: relative; z-index: 4; }
-h1 { font-size: clamp(42px, 5.2vw, 78px); max-width: 11ch; }
+h1 { font-size: clamp(min(42px, 12vw), 4.9vw, 78px); }
 .lead { margin-top: 24px; max-width: 26em; font-size: clamp(17px, 1.5vw, 21px); line-height: 1.45; }
 .wall .lead, .hint { color: var(--pale); }
 .hint { margin-top: 14px; font-size: 1rem; }
