@@ -1,6 +1,6 @@
 // <head-count src="https://your-relay"></head-count>
 // Whatever the relay sends is shown as text and numbers, never run or parsed as HTML.
-import { crowd, heat, nameOf, short, totals } from './heat.js'
+import { brand, crowd, heat, nameOf, short, totals } from './heat.js'
 
 const HERE = new URL('.', import.meta.url).origin
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -22,6 +22,10 @@ const css = `
   --cell:.72em; --gap:.18em; --radius:28%; --align:start;
   display:block; text-align:var(--align); font-variant-numeric:tabular-nums; }
 * { box-sizing:border-box; margin:0; }
+.top { display:flex; justify-content:space-between; align-items:flex-start; gap:.3em 1em; }
+.top.stacked { flex-direction:column-reverse; align-items:var(--align); }
+.brand { flex:none; height:1lh; display:flex; align-items:center; }
+.brand svg { display:block; height:0.73em; fill:currentColor; }
 .now { display:flex; align-items:center; justify-content:var(--align); flex-wrap:wrap; gap:.3em .6em; }
 .dots { display:flex; justify-content:var(--align); flex-wrap:wrap; gap:.3em; }
 .dots i { width:.6em; height:.6em; border-radius:50%; background:var(--dot,var(--accent)); animation:breathe var(--t) ease-in-out infinite, arrive .5s cubic-bezier(.2,1.6,.4,1); }
@@ -53,7 +57,10 @@ button:focus-visible, .map:focus-visible { outline:2px solid var(--accent); outl
 
 const html = `<style>${css}</style>
 <section aria-label="AI usage">
-  <p class="now" part="agents"><span class="dots" aria-hidden="true"></span><span id="agents"></span></p>
+  <div class="top">
+    <p class="now" part="agents"><span class="dots" aria-hidden="true"></span><span id="agents"></span></p>
+    <span class="brand" part="brand"><svg viewBox="0 0 ${brand.width} ${brand.height}" role="img" aria-label="Headcount"><path d="${brand.d}"/></svg></span>
+  </div>
   <slot></slot>
   <p class="soft" id="caption" part="caption"></p>
   <div class="chart">
@@ -138,6 +145,8 @@ class HeadCount extends HTMLElement {
       this.#to = this.#sums.all
       this.#began = performance.now()
     }
+    // The name sits in the corner, or on its own line when everything is centred.
+    this.$('.top').classList.toggle('stacked', !/^(|start|left)$/.test(getComputedStyle(this).getPropertyValue('--align').trim()))
     this.#now()
     this.#tools()
     this.#days()

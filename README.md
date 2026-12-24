@@ -77,11 +77,11 @@ Everything below is ordinary CSS on `head-count`, and all of it is optional.
 | Everything's size at once | `zoom: 1.2` | `1` |
 | Left, centred or right | `--align: center` | `start` |
 | Squares: size, space, corners | `--cell`, `--gap`, `--radius` | `.72em`, `.18em`, `28%` |
-| Any one piece | `head-count::part(agents)`, `caption`, `map`, `months` or `tools` | |
+| Any one piece | `head-count::part(agents)`, `brand`, `caption`, `map`, `months` or `tools` | |
 
 On a dark or strongly coloured background, `--accent: #fff` and a light `color` are usually all it needs, because the rest is mixed from those.
 
-Hide a piece with `display: none`, as in `head-count::part(tools) { display: none; }`.
+Hide a piece with `display: none`, as in `head-count::part(tools) { display: none; }`. The Headcount name is the `brand` piece. It keeps its own lettering on every site, takes your text colour, and you're free to hide it.
 
 Two things are attributes: `weeks="26"` limits how far back the heat map goes, and `week-start="sunday"` starts weeks on Sunday.
 

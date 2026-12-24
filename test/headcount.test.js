@@ -7,7 +7,7 @@ import { add, clean, combine, larger, sum } from '../relay/src/days.js'
 import { follow, read } from '../relay/src/events.js'
 import { connect, disconnect } from '../src/connect.js'
 import { countTokens } from '../src/counts.js'
-import { crowd, heat, short, totals } from '../widget/heat.js'
+import { brand, crowd, heat, short, totals } from '../widget/heat.js'
 import { fakeHome, SECRET } from './fixture.js'
 
 const home = process.env.HOME = fakeHome()
@@ -123,6 +123,7 @@ test('the heat map ends today, and its days add up to the total', () => {
   assert.equal(short(11_179_402_526), '11.2B')
   assert.equal(short(999_999_999), '1B')
   assert.match(card(state), /^<svg[\s\S]*1,026 tokens[\s\S]*<\/svg>$/)
+  assert.ok(card(state).includes(brand.d))
   assert.match(card(state, '1318db'), /fill:#1318db/)
   assert.doesNotMatch(card(state, 'red}</style><script>'), /script/)
   assert.match(card({ ...state, days: {}, last: null }), /^<svg/)
