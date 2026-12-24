@@ -7,7 +7,7 @@ import { add, clean, combine, larger, sum } from '../relay/src/days.js'
 import { follow, read } from '../relay/src/events.js'
 import { connect, disconnect } from '../src/connect.js'
 import { countTokens } from '../src/counts.js'
-import { heat, short, totals } from '../widget/heat.js'
+import { crowd, heat, short, totals } from '../widget/heat.js'
 import { fakeHome, SECRET } from './fixture.js'
 
 const home = process.env.HOME = fakeHome()
@@ -33,6 +33,21 @@ for (const tool of ['claude', 'codex']) {
     assert.ok(a.until - a.last <= 20_000, 'it stops soon after its answer')
   })
 }
+
+// Recorded the same way: Claude Code running two subagents, and Codex running one.
+test('every subagent counts as an agent, in both tools', () => {
+  const all = JSON.parse(readFileSync(new URL('./subagents.json', import.meta.url))).flatMap(read).sort((a, b) => a.at - b.at)
+  const most = tool => {
+    const agents = {}
+    return Math.max(...all.filter(e => e.tool === tool).map(e => {
+      agents[e.agent] = follow(agents[e.agent], e)
+      return Object.values(agents).filter(a => a.until > e.at).length
+    }))
+  }
+  assert.equal(most('claude'), 3)
+  assert.equal(most('codex'), 2)
+  assert.deepEqual([1, 20, 21].map(crowd), ['1 agent', '20 agents', '20+ agents'])
+})
 
 test('nothing but ids, times and counts is read from telemetry', () => {
   const raw = structuredClone(recorded)

@@ -7,6 +7,7 @@ import { follow, pace, read } from './events.js'
 const open = { 'access-control-allow-origin': '*' }
 
 const FRESH = 5_000
+const MOST = 21 // past 20 the page says "20+", so that's all it's told
 let cached // each Cloudflare machine asks for the numbers about once every five seconds
 
 async function picture(site) {
@@ -149,7 +150,7 @@ export class Site extends DurableObject {
   present(now) {
     const agents = this.sql('SELECT a FROM agents WHERE until > ?', now).map(r => JSON.parse(r.a))
       .sort((a, b) => a.tool.localeCompare(b.tool) || a.helper - b.helper)
-      .map(a => ({ tool: a.tool, helper: a.helper, pace: pace(a, now) }))
+      .slice(0, MOST).map(a => ({ tool: a.tool, helper: a.helper, pace: pace(a, now) }))
     this.sums ??= combine(this.sql('SELECT day, tool, n FROM days'))
     return { v: 3, now, at: now, today: this.day(now), agents, last: this.get('last') ?? null, ...this.sums }
   }
@@ -159,7 +160,7 @@ export class Site extends DurableObject {
     const now = Date.now(), last = this.get('last')
     const working = this.sql('SELECT until FROM agents WHERE until > ? ORDER BY until', now)
     // Remember the most agents that worked together in the latest stretch, for when it's over.
-    if (working.length) this.set('last', { n: last && now - last.at < 1_800_000 ? Math.max(last.n, working.length) : working.length, at: now })
+    if (working.length) this.set('last', { n: last && now - last.at < 1_800_000 ? Math.max(last.n, Math.min(working.length, MOST)) : Math.min(working.length, MOST), at: now })
     let next = working.length ? working[0].until + 500 : Infinity
     const delay = (this.get('delay') ?? 0) * 60_000
     if (delay) {

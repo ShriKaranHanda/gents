@@ -1,6 +1,6 @@
 // <head-count src="https://your-relay"></head-count>
 // Whatever the relay sends is shown as text and numbers, never run or parsed as HTML.
-import { heat, nameOf, short, totals } from './heat.js'
+import { crowd, heat, nameOf, short, totals } from './heat.js'
 
 const HERE = new URL('.', import.meta.url).origin
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -138,7 +138,7 @@ class HeadCount extends HTMLElement {
     const dots = this.$('.dots')
     dots.classList.toggle('idle', !agents.length)
     const last = !live && s.agents.length ? { n: s.agents.length, at: s.at } : s.last
-    const n = Math.min(agents.length || last?.n || 1, 40)
+    const n = Math.min(agents.length || last?.n || 1, 20)
     while (dots.children.length > n) dots.lastChild.remove()
     while (dots.children.length < n) dots.append(make('i', {}))
     // Each dot breathes at its agent's pace: 3.6 seconds when slow, 1.2 when racing.
@@ -146,8 +146,8 @@ class HeadCount extends HTMLElement {
       const t = `${(3.6 - 2.4 * Math.min(1, Math.max(0, (Math.log10(a.pace + 1) - 3.5) / 3))).toFixed(1)}s`
       if (dots.children[i].style.getPropertyValue('--t') !== t) dots.children[i].style.setProperty('--t', t)
     })
-    this.$('#agents').textContent = agents.length ? `${plural(agents.length, 'agent')} working now`
-      : last ? `${plural(last.n, 'agent')}, ${ago(Date.now() + this.#skew - last.at)}` : 'No agents yet'
+    this.$('#agents').textContent = agents.length ? `${crowd(agents.length)} working now`
+      : last ? `${crowd(last.n)}, ${ago(Date.now() + this.#skew - last.at)}` : 'No agents yet'
   }
 
   // One headline for whatever you're looking at: everything, one tool, or one day.

@@ -1,10 +1,10 @@
 // The same picture as an image, for places that only take images, like a GitHub README.
-import { heat, nameOf, short, totals } from '../../widget/heat.js'
+import { crowd, heat, nameOf, short, totals } from '../../widget/heat.js'
 
 export function card(state) {
   const s = { ...state, today: state.today ?? new Date(state.now).toISOString().slice(0, 10) }
   const map = heat(s, { weeks: 53 }), sums = totals(s), n = s.agents.length
-  const now = n ? `${n} agent${n === 1 ? '' : 's'} working now` : s.last ? `${s.last.n} agent${s.last.n === 1 ? '' : 's'} last time` : 'No agents yet'
+  const now = n ? `${crowd(n)} working now` : s.last ? `${crowd(s.last.n)} last time` : 'No agents yet'
   const dots = Array.from({ length: Math.min(n || s.last?.n || 1, 20) }, (_, i) => `<circle cx="${6 + i * 17}" cy="12" r="5.5" class="${n ? 'dot' : 'none'}" style="animation-delay:-${i * .4}s"/>`)
   const cells = map.cells.map(c => `<rect x="${c.week * 13.4}" y="${116 + c.row * 13.4}" width="10.8" height="10.8" rx="3" class="l${c.level}"/>`).join('')
   const tools = Object.entries(sums.tools).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([t, x]) => `<tspan class="ink">${nameOf(t)}</tspan> ${short(x)}`).join('   ') + `   ${short(sums.all)} with cache. Self-reported.`

@@ -86,6 +86,8 @@ Public reads are limited per visitor and cached for a few seconds. A determined 
 - **Tokens** are input, output, cache writes and cache reads. Agents re-read their context on every step, so most of any total is cache reads. The headline and the heat map leave those out.
 - **History** comes from the logs on your computer, counted once by [ccusage](https://github.com/ccusage/ccusage). That covers the 20 tools it reads, Gemini, Antigravity, Grok and Copilot among them. Live reporting covers Claude Code and Codex.
 - **Working** is worked out from what an agent did last. It stops about 20 seconds after its final answer. A long command keeps it going for up to 30 minutes.
+- **Subagents count,** each as one agent. A Claude agent also counts while it waits for its subagents. A Codex agent doesn't say it's waiting, so after 20 seconds only its subagents count until it carries on.
+- **Above 20,** the widget says "20+ agents", and the relay doesn't publish the exact number.
 - **When nothing is working,** the widget shows the most agents that last worked together, and how long ago.
 - **Not counted:** the Claude and ChatGPT apps' ordinary chats, and Codex cloud tasks.
 

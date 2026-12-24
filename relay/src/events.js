@@ -37,6 +37,8 @@ function codex(a) {
     case 'codex.tool_result': return { ...base, kind: 'result', call: a.call_id }
     case 'codex.turn_cost': return { ...base, kind: 'end' }
     case 'codex.sse_event': {
+      // A subagent is a conversation of its own, and its first sign of life is a reply beginning.
+      if (a['event.kind'] === 'response.created') return { ...base, kind: 'reply' }
       if (a['event.kind'] !== 'response.completed' || a.input_token_count == null) return null
       // Codex counts cached tokens inside input. We keep the four apart.
       const [all, output, written, cached] = [a.input_token_count, a.output_token_count, a.cache_write_token_count, a.cached_token_count].map(int)

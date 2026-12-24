@@ -8,6 +8,9 @@ export const names = {
 }
 export const nameOf = t => names[t] ?? t[0].toUpperCase() + t.slice(1)
 
+/** 1 agent, 20 agents, 20+ agents */
+export const crowd = n => `${n > 20 ? '20+' : n} agent${n === 1 ? '' : 's'}`
+
 export function short(n) {
   for (const [size, unit] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) {
     if (n >= size * 0.9995) return +(n / size).toFixed(n / size < 9.995 ? 2 : n / size < 99.95 ? 1 : 0) + unit
