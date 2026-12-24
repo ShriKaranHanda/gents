@@ -25,7 +25,7 @@ const css = `
 .top { display:flex; justify-content:space-between; align-items:flex-start; gap:.3em 1em; }
 .top.wide { justify-content:var(--align); }
 .brand { --name:max(.95em,13px); display:block; flex:none; }
-.brand svg { height:calc(var(--name) * ${brand.height / 1000}); vertical-align:calc(var(--name) * ${(brand.base - brand.height) / 1000}); fill:currentColor; }
+.brand svg { height:calc(var(--name) * ${brand.height / 1000}); vertical-align:calc(var(--name) * ${(brand.base - brand.height) / 1000}); overflow:visible; fill:currentColor; }
 .now { display:flex; align-items:center; justify-content:var(--align); flex-wrap:wrap; gap:.3em .6em; }
 .dots { display:flex; justify-content:var(--align); flex-wrap:wrap; gap:.3em; }
 .dots i { width:.6em; height:.6em; border-radius:50%; background:var(--dot,var(--accent)); animation:breathe var(--t) ease-in-out infinite, arrive .5s cubic-bezier(.2,1.6,.4,1); }
@@ -49,7 +49,10 @@ const css = `
 button { all:unset; cursor:pointer; padding:.3em 0; transition:opacity .2s; }
 button b { font-weight:500; }
 .tools.picked button:not([aria-pressed=true]) { opacity:.45; }
-button:focus-visible, .map:focus-visible { outline:2px solid var(--accent); outline-offset:4px; border-radius:4px; }
+.brand a { position:relative; color:inherit; border-radius:4px; transition:opacity .2s; }
+.brand a::after { content:""; position:absolute; inset:-.6em -.5em; } /* easier to tap */
+.brand a:hover { opacity:.6; }
+button:focus-visible, .brand a:focus-visible, .map:focus-visible { outline:2px solid var(--accent); outline-offset:4px; border-radius:4px; }
 .off { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
 `
@@ -58,7 +61,7 @@ const html = `<style>${css}</style>
 <section aria-label="AI usage">
   <div class="top">
     <p class="now" part="agents"><span class="dots" aria-hidden="true"></span><span id="agents"></span></p>
-    <span class="brand"><svg viewBox="0 0 ${brand.width} ${brand.height}" role="img" aria-label="gents"><path d="${brand.d}"/></svg></span>
+    <span class="brand"><a href="https://github.com/ShriKaranHanda/gents" target="_blank" rel="noopener" aria-label="gents on GitHub"><svg viewBox="0 0 ${brand.width} ${brand.height}" aria-hidden="true"><path d="${brand.d}"/></svg></a></span>
   </div>
   <slot></slot>
   <p class="soft" id="caption" part="caption"></p>
