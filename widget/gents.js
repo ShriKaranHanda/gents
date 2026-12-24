@@ -49,9 +49,10 @@ const css = `
 button { all:unset; cursor:pointer; padding:.3em 0; transition:opacity .2s; }
 button b { font-weight:500; }
 .tools.picked button:not([aria-pressed=true]) { opacity:.45; }
-.brand a { position:relative; color:inherit; border-radius:4px; transition:opacity .2s; }
+.brand a { position:relative; color:inherit; border-radius:4px; white-space:nowrap; }
 .brand a::after { content:""; position:absolute; inset:-.6em -.5em; } /* easier to tap */
-.brand a:hover { opacity:.6; }
+.brand .star { width:var(--name); height:var(--name); margin-left:.3em; vertical-align:calc(var(--name) * -.2); fill:transparent; stroke:currentColor; stroke-width:2; stroke-linejoin:round; transition:fill .2s; }
+.brand a:hover .star, .brand a:focus-visible .star { fill:currentColor; }
 button:focus-visible, .brand a:focus-visible, .map:focus-visible { outline:2px solid var(--accent); outline-offset:4px; border-radius:4px; }
 .off { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
@@ -61,7 +62,7 @@ const html = `<style>${css}</style>
 <section aria-label="AI usage">
   <div class="top">
     <p class="now" part="agents"><span class="dots" aria-hidden="true"></span><span id="agents"></span></p>
-    <span class="brand"><a href="https://github.com/ShriKaranHanda/gents" target="_blank" rel="noopener" aria-label="gents on GitHub"><svg viewBox="0 0 ${brand.width} ${brand.height}" aria-hidden="true"><path d="${brand.d}"/></svg></a></span>
+    <span class="brand"><a href="https://github.com/ShriKaranHanda/gents" target="_blank" rel="noopener" title="Star gents on GitHub" aria-label="Star gents on GitHub"><svg viewBox="0 0 ${brand.width} ${brand.height}" aria-hidden="true"><path d="${brand.d}"/></svg><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3-5.6-3.1-5.6 3.1L7.6 14 3 9.6l6.3-.8z"/></svg></a></span>
   </div>
   <slot></slot>
   <p class="soft" id="caption" part="caption"></p>
