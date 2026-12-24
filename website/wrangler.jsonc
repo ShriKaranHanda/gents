@@ -1,6 +1,10 @@
 {
   "name": "gents-website",
   "main": "worker.js",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "gents.shrikaranhanda.com", "custom_domain": true }],
+  "build": { "command": "node build.js", "cwd": "." },
   "compatibility_date": "2026-09-03",
   "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": ["/"] }
 }

@@ -1,10 +1,10 @@
 // Puts the website together in dist/: the page, the widget it shows, and its address.
-//   SITE=your.domain node website/build.js
+//   node website/build.js, or SITE=your.domain for another address
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { brand } from '../widget/heat.js'
 
 const here = new URL('./', import.meta.url), dist = new URL('dist/', here)
-const site = process.env.SITE ?? 'gents.example'
+const site = process.env.SITE ?? 'gents.shrikaranhanda.com'
 rmSync(dist, { recursive: true, force: true })
 cpSync(new URL('public/', here), dist, { recursive: true })
 for (const file of ['gents.js', 'heat.js']) cpSync(new URL(`../widget/${file}`, here), new URL(file, dist))
