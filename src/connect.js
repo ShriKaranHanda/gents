@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 
 const claudeFile = () => join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'settings.json')
 const codexFile = () => join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'config.toml')
+export const files = { get claude() { return claudeFile() }, get codex() { return codexFile() } }
 const OPEN = '# headcount: report token counts to your own relay', CLOSE = '# /headcount'
 const BLOCK = new RegExp(`\\n*${OPEN}[\\s\\S]*?${CLOSE}\\n?`)
 

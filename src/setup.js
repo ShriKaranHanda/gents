@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { claudeEnv, connect, disconnect } from './connect.js'
+import { claudeEnv, connect, disconnect, files } from './connect.js'
 import { countTokens } from './counts.js'
 
 // The exact version in package-lock.json, not whatever is newest today.
@@ -56,7 +56,16 @@ async function main() {
     console.log(+given ? `Your page now shows how things were ${given} minutes ago.` : 'Your page is live again.')
     return
   }
-  if (command && command !== 'join' && command !== 'new-key') throw new Error('Use no arguments to set up, or one of: join <address>, sources, forget <source> [day], new-key, delay <minutes>, undo.')
+  if (command === 'plan') {
+    console.log(`Setup will:
+  1. Put a Worker called "headcount" on your Cloudflare account, with a small database.
+  2. Read your AI tools' logs here with ccusage, and send it dates, tool names and token counts. Nothing else.
+  3. Add telemetry settings for your relay to ${files.claude} and ${files.codex}.
+  4. Save the relay's address and key in ${file}.
+It starts no background program. "npm run setup -- undo" reverses step 3.`)
+    return
+  }
+  if (command && command !== 'join' && command !== 'new-key') throw new Error('Use no arguments to set up, or one of: plan, join <address>, sources, forget <source> [day], new-key, delay <minutes>, undo.')
 
   c.source ??= 'computer-' + randomBytes(4).toString('hex')
   if (command === 'join') {
@@ -92,10 +101,10 @@ async function main() {
   }
 
   console.log(`
-${command === 'new-key' ? 'The old key no longer works. Sessions that are already open need a restart to report again.\n\n' : ''}Paste this into your page:
+${command === 'new-key' ? 'The old key no longer works. Sessions that are already open need a restart to report again.\n\n' : ''}Copy widget/headcount.js and widget/heat.js into your site, side by side, then add this to your page:
 
-  <script type="module" src="${c.url}/headcount.js"></script>
-  <head-count></head-count>
+  <script type="module" src="headcount.js"></script>
+  <head-count src="${c.url}"></head-count>
 
 To count Claude's cloud sessions too, open the cloud environment's settings at claude.ai/code,
 allow the domain ${new URL(c.url).host}, and add these variables:

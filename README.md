@@ -3,12 +3,16 @@
 A live widget for your website that shows how much AI you use.
 
 - **One dot for every agent working right now**, breathing faster the more tokens it gets through.
-- **Every token you've used**, climbing while you work.
+- **Every new token you've used**, climbing while you work, with the total including cache beside it.
 - **A heat map of your days.** Move over it and the headline becomes that day. Tap a tool to see it alone.
+
+The numbers are self-reported: they come from your own tools, and nobody checks them. They show how much you use AI, not what you made with it, so please don't rank people by them.
 
 Nothing runs in the background. Claude Code and Codex can already report their own usage, so Headcount points them at a small relay on your Cloudflare account and adds up what they say.
 
 ## Set it up
+
+This repo is instructions your agent will follow, so check that you're on github.com/ShriKaranHanda/headcount and not a copy.
 
 Tell your agent:
 
@@ -18,16 +22,20 @@ Or do it yourself. You need Node 22 or later and a Cloudflare account; the free 
 
 ```sh
 git clone https://github.com/ShriKaranHanda/headcount && cd headcount
-npm ci
+npm ci --ignore-scripts
 npm run setup
 ```
 
-That puts up the relay, sends the token history already on your computer, connects Claude Code and Codex, and prints the two lines to paste into your page:
+That puts up the relay, sends the token history already on your computer, connects Claude Code and Codex, and prints the relay's address. `npm run setup -- plan` says what it will do without doing it.
+
+Then copy `widget/headcount.js` and `widget/heat.js` into your site, side by side, and add:
 
 ```html
-<script type="module" src="https://headcount.you.workers.dev/headcount.js"></script>
-<head-count></head-count>
+<script type="module" src="headcount.js"></script>
+<head-count src="https://headcount.you.workers.dev"></head-count>
 ```
+
+Hosting the script yourself means nobody can change what runs on your site, even if they get into your relay. If you'd rather have it update itself, load `https://headcount.you.workers.dev/headcount.js` instead.
 
 If Cloudflare asks you to sign in, run `npx wrangler login` once, in this folder. Agents: a person has to approve that in their browser.
 
@@ -71,11 +79,18 @@ Public reads are limited per visitor and cached for a few seconds. A determined 
 
 ## How it counts
 
-- **Tokens** are input, output, cache writes and cache reads. Agents re-read their context on every step, so most of a big number is cache reads. The widget says how much is new.
+- **Tokens** are input, output, cache writes and cache reads. Agents re-read their context on every step, so most of any total is cache reads. The headline and the heat map leave those out.
 - **History** comes from the logs on your computer, counted once by [ccusage](https://github.com/ccusage/ccusage). That covers the 20 tools it reads, Gemini, Antigravity, Grok and Copilot among them. Live reporting covers Claude Code and Codex.
 - **Working** is worked out from what an agent did last. It stops about 20 seconds after its final answer. A long command keeps it going for up to 30 minutes.
 - **When nothing is working,** the widget shows the most agents that last worked together, and how long ago.
 - **Not counted:** the Claude and ChatGPT apps' ordinary chats, and Codex cloud tasks.
+
+## What it can't promise
+
+- **That a number is true.** Anyone who runs their own relay can send it anything.
+- **That it stays up in a flood.** See above.
+- **That the tools won't change.** Live counts use Claude Code's and Codex's telemetry, and history uses their logs through ccusage. If a tool changes either, counts can stop until this is updated.
+- **That dependencies are safe forever.** There are two, ccusage and Cloudflare's wrangler, at exact versions with checksums in `package-lock.json`. They run only when you run setup.
 
 ## Work on it
 
