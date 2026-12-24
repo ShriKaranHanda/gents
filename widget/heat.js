@@ -22,7 +22,7 @@ export function short(n) {
 }
 
 /** Whole weeks ending today, Monday first unless told otherwise. Colour follows the square root of the day's tokens,
- *  so a huge day stands out and a small one still shows. Days before the first are level x. */
+ *  so a huge day stands out and a small one still shows. */
 export function heat({ days, today }, { tool, weeks: want, sunday } = {}) {
   const count = d => Object.entries(days[d] ?? {}).reduce((a, [t, n]) => a + (!tool || t === tool ? n : 0), 0)
   const end = Date.parse(today)
@@ -35,7 +35,7 @@ export function heat({ days, today }, { tool, weeks: want, sunday } = {}) {
   for (let t = start; t <= end; t += DAY) cells.push({ day: iso(t), n: count(iso(t)), week: Math.floor((t - start) / (7 * DAY)), row: ((t - start) / DAY) % 7 })
   const active = cells.map(c => c.n).filter(Boolean).sort((a, b) => a - b)
   const top = active[Math.floor(.98 * (active.length - 1))] // one freak day shouldn't dim the rest
-  for (const c of cells) c.level = c.n ? 1 + [.14, .36, .68].filter(x => Math.sqrt(c.n / top) >= x).length : Date.parse(c.day) < first ? 'x' : 0
+  for (const c of cells) c.level = c.n ? 1 + [.14, .36, .68].filter(x => Math.sqrt(c.n / top) >= x).length : 0
   const months = []
   for (const c of cells) {
     if (c.day.endsWith('-01') || c === cells[0]) months.push({ week: c.week + (c.row > 0 && c !== cells[0] ? 1 : 0), name: new Date(c.day).toLocaleString('en', { month: 'short', timeZone: 'UTC' }) })

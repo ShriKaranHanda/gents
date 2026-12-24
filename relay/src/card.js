@@ -11,7 +11,7 @@ export function card(state, accent) {
   const tools = Object.entries(sums.tools).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([t, x]) => `<tspan class="ink">${nameOf(t)}</tspan> ${short(x)}`).join('   ')
   const title = `${sums.all.toLocaleString('en-US')} tokens`
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 708 244" width="708" height="244" role="img" aria-label="${now}. ${title}.">
-<style>text{font:15px -apple-system,system-ui,sans-serif;fill:#6e6e73}.ink{fill:#1d1d1f}.big{font-size:48px;font-weight:600;letter-spacing:-2px}.dot,.l1,.l2,.l3,.l4{fill:#0071e3}.none{fill:none;stroke:#8e8e93}.l0,.lx{fill:#8e8e93;opacity:.14}.lx{opacity:.07}.l1{opacity:.24}.l2{opacity:.5}.l3{opacity:.75}
+<style>text{font:15px -apple-system,system-ui,sans-serif;fill:#6e6e73}.ink{fill:#1d1d1f}.big{font-size:48px;font-weight:600;letter-spacing:-2px}.dot,.l1,.l2,.l3,.l4{fill:#0071e3}.none{fill:none;stroke:#8e8e93}.l0{fill:#8e8e93;opacity:.14}.l1{opacity:.24}.l2{opacity:.5}.l3{opacity:.75}
 .dot{animation:b 2.4s ease-in-out infinite}@keyframes b{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){.dot{animation:none}}@media(prefers-color-scheme:dark){text{fill:#98989d}.ink{fill:#f5f5f7}.dot,.l1,.l2,.l3,.l4{fill:#2997ff}}${own}</style>
 ${dots.join('')}<text x="${dots.length * 17 + 6}" y="17" class="ink">${now}</text><text x="-2" y="78" class="ink big">${title}</text>${cells}
 <path class="ink" transform="translate(${708 - brand.width * .0145} 6.5) scale(.0145)" d="${brand.d}"/>

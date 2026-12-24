@@ -18,7 +18,7 @@ function ago(ms) {
 // Everything is sized in ems of the page's own text, and the number is a real heading in the
 // page itself, so it takes whatever style the page gives its headings.
 const css = `
-:host { --accent:light-dark(#0071e3,#2997ff); --soft:color-mix(in oklab,currentColor 66%,transparent); --empty:color-mix(in oklab,currentColor 7%,transparent);
+:host { --accent:light-dark(#0071e3,#2997ff); --soft:color-mix(in oklab,currentColor 66%,transparent); --empty:color-mix(in oklab,currentColor 12%,transparent);
   --cell:.72em; --gap:.18em; --radius:28%; --align:start;
   display:block; text-align:var(--align); font-variant-numeric:tabular-nums; }
 * { box-sizing:border-box; margin:0; }
@@ -37,7 +37,6 @@ const css = `
 .chart { display:grid; justify-content:var(--align); }
 .map { display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,var(--cell)); grid-auto-columns:var(--cell); gap:var(--gap); margin-top:1em; touch-action:pan-y; cursor:default; }
 .map i { border-radius:var(--radius); background:var(--empty); transition:background .3s; }
-.map .lx { opacity:.5; }
 .map .l1 { background:var(--level-1,color-mix(in oklab,var(--accent) 26%,var(--empty))); }
 .map .l2 { background:var(--level-2,color-mix(in oklab,var(--accent) 50%,var(--empty))); }
 .map .l3 { background:var(--level-3,color-mix(in oklab,var(--accent) 75%,var(--empty))); }
