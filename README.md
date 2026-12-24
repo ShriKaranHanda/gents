@@ -126,13 +126,6 @@ Public reads are limited per visitor and cached for a few seconds. A determined 
 - **When nothing is working,** the widget shows the most agents that last worked together, and how long ago.
 - **Not counted:** the Claude and ChatGPT apps' ordinary chats, and Codex cloud tasks.
 
-## What it can't promise
-
-- **That a number is true.** Anyone who runs their own relay can send it anything.
-- **That it stays up in a flood.** See above.
-- **That the tools won't change.** Live counts use Claude Code's and Codex's telemetry, and history uses their logs through ccusage. If a tool changes either, counts can stop until this is updated.
-- **That dependencies are safe forever.** There are two, ccusage and Cloudflare's wrangler, at exact versions with checksums in `package-lock.json`. They run only when you run setup.
-
 ## Work on it
 
 `npm run demo` shows the widget with made-up numbers at http://localhost:4173. `npm test` runs the checks.
