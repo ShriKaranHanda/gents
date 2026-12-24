@@ -2,6 +2,7 @@
 // One command. Safe to run again: it updates the relay and sends any history it's missing.
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -9,13 +10,15 @@ import { fileURLToPath } from 'node:url'
 import { claudeEnv, connect, disconnect } from './connect.js'
 import { countTokens } from './counts.js'
 
+// The exact version in package-lock.json, not whatever is newest today.
+const bin = join(dirname(createRequire(import.meta.url).resolve('wrangler/package.json')), 'bin/wrangler.js')
 const relay = join(dirname(fileURLToPath(import.meta.url)), '../relay')
 const home = process.env.PILOTLIGHT_HOME || join(homedir(), '.pilotlight')
 const file = join(home, 'config.json')
-const [command, given] = process.argv.slice(2)
+const [command, given, day] = process.argv.slice(2)
 
 function wrangler(args, input) {
-  const r = spawnSync('npx', ['--yes', 'wrangler@4', ...args], { cwd: relay, input, encoding: 'utf8', stdio: [input ? 'pipe' : 'inherit', 'pipe', 'inherit'] })
+  const r = spawnSync(process.execPath, [bin, ...args], { cwd: relay, input, encoding: 'utf8', stdio: [input ? 'pipe' : 'inherit', 'pipe', 'inherit'] })
   if (r.status !== 0) throw new Error(`Cloudflare said no to "wrangler ${args[0]}".\n${r.stdout ?? ''}\nIf it's about signing in, run "npx wrangler login" and try again.`)
   return r.stdout
 }
@@ -26,16 +29,42 @@ async function main() {
     console.log('Claude Code and Codex no longer report. Your page keeps the numbers it has. To remove those too, delete the "pilotlight" Worker in Cloudflare.')
     return
   }
-  if (command && command !== 'join') throw new Error('Use no arguments to set up, "join <address>" on another computer, or "undo".')
-
   const c = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
+  const ask = async (path, options = {}) => {
+    if (!c.url) throw new Error('Not set up yet. Run "npm run setup" first.')
+    const res = await fetch(c.url + path, { ...options, headers: { authorization: `Bearer ${c.key}`, 'content-type': 'application/json' } })
+    if (!res.ok) throw new Error(`The relay answered ${res.status}.`)
+    return res.json()
+  }
+  const n = x => x.toLocaleString('en-US')
+  if (command === 'sources') {
+    for (const [name, s] of Object.entries(await ask('/sources'))) {
+      console.log(`${name}${name === c.source ? ' (this computer)' : ''}: ${n(s.tokens)} tokens. Biggest day ${s.biggest.day}, ${n(s.biggest.tokens)} on ${s.biggest.tool}.`)
+    }
+    return
+  }
+  if (command === 'forget') {
+    if (!given) throw new Error('Say which source: "forget <source> [YYYY-MM-DD]". "sources" lists them.')
+    const gone = await ask(`/from/${given}${day ? `?day=${day}` : ''}`, { method: 'DELETE' })
+    for (const g of gone) console.log(`${g.day}  ${g.tool}  ${n(g.tokens)}`)
+    console.log(`Removed ${gone.length} ${gone.length === 1 ? 'count' : 'counts'}. Run "npm run setup" to send this computer's own history again.`)
+    return
+  }
+  if (command === 'delay') {
+    if (!/^\d+$/.test(given ?? '')) throw new Error('Say how many minutes: "delay 60". "delay 0" is live.')
+    await ask('/delay', { method: 'POST', body: JSON.stringify({ minutes: +given }) })
+    console.log(+given ? `Your page now shows how things were ${given} minutes ago.` : 'Your page is live again.')
+    return
+  }
+  if (command && command !== 'join' && command !== 'new-key') throw new Error('Use no arguments to set up, or one of: join <address>, sources, forget <source> [day], new-key, delay <minutes>, undo.')
+
   c.source ??= 'computer-' + randomBytes(4).toString('hex')
   if (command === 'join') {
     c.url = new URL(given).origin
     c.key = process.env.PILOTLIGHT_KEY ?? c.key
     if (!c.key) throw new Error(`Set PILOTLIGHT_KEY to the key in ${file} on your first computer.`)
   } else {
-    c.key ??= randomBytes(32).toString('hex')
+    if (!c.key || command === 'new-key') c.key = randomBytes(32).toString('hex')
     console.log('1/3  Putting your relay on Cloudflare')
     const out = wrangler(['deploy'])
     c.url = out.match(/https:\/\/\S+\.workers\.dev/)?.[0] ?? c.url
@@ -63,7 +92,7 @@ async function main() {
   }
 
   console.log(`
-Paste this into your page:
+${command === 'new-key' ? 'The old key no longer works. Sessions that are already open need a restart to report again.\n\n' : ''}Paste this into your page:
 
   <script type="module" src="${c.url}/pilotlight.js"></script>
   <pilot-light></pilot-light>

@@ -1,7 +1,7 @@
 // Claude Code and Codex both have OpenTelemetry built in. This reads the few events we need
 // out of what they send and ignores the rest. Prompts and replies are never in it by default.
 const value = v => v && Object.values(v)[0]
-const int = n => Math.max(0, Math.trunc(Number(n)) || 0)
+const int = n => Math.min(1e8, Math.max(0, Math.trunc(Number(n)) || 0)) // no single reply is bigger
 
 /** One OTLP/JSON request to [{ tool, agent, helper, at, kind, call?, id?, tokens? }] */
 export function read(body) {

@@ -47,14 +47,14 @@ test('nothing but ids, times and counts is read from telemetry', () => {
 })
 
 test('a history upload keeps only dates, tool names and whole numbers', () => {
-  assert.deepEqual(clean({ [SECRET]: { claude: [1] }, '2026-12-24': { claude: [SECRET, 2, -3, 1.5], [`/${SECRET}`]: [1] } }), { '2026-12-24': { claude: [0, 2, 0, 0] } })
+  assert.deepEqual(clean({ [SECRET]: { claude: [1] }, '2026-12-24': { claude: [SECRET, 2, -3, 9e15], [`/${SECRET}`]: [1] } }), { '2026-12-24': { claude: [0, 2, 0, 0] } })
 })
 
 test('history never shrinks a day, and live tokens are added on top', () => {
   assert.deepEqual(larger([5, 0, 0, 0], [3, 0, 0, 0]), [5, 0, 0, 0])
   assert.deepEqual(add(larger(undefined, [3, 0, 0, 0]), [1, 1, 1, 1]), [4, 1, 1, 1])
   const row = n => ({ day: '2026-12-24', tool: 'claude', n: JSON.stringify(n) })
-  assert.deepEqual(combine([row([1, 2, 3, 4]), row([1, 1, 1, 1])]), { '2026-12-24': { claude: [2, 3, 4, 5] } })
+  assert.deepEqual(combine([row([1, 2, 3, 4]), row([1, 1, 1, 1])]), { days: { '2026-12-24': { claude: 14 } }, fresh: 9 }, 'the public sees totals, not the split')
 })
 
 test('a response written to the log twice is counted once', async () => {
@@ -82,7 +82,7 @@ test('connecting keeps your other settings, can be repeated, and can be undone',
 })
 
 test('the heat map ends today, and its days add up to the total', () => {
-  const state = { now: Date.now(), agents: [], last: { n: 3, at: 1 }, today: '2026-12-24', days: { '2026-08-18': { codex: [1, 2, 0, 3] }, '2026-12-17': { codex: [900, 0, 0, 0], claude: [100, 0, 0, 0] }, '2026-12-24': { claude: [5, 5, 5, 5] } } }
+  const state = { now: Date.now(), agents: [], last: { n: 3, at: 1 }, today: '2026-12-24', days: { '2026-08-18': { codex: 6 }, '2026-12-17': { codex: 900, claude: 100 }, '2026-12-24': { claude: 20 } }, fresh: 1000 }
   const { cells, weeks } = heat(state)
   assert.equal(weeks, 26)
   assert.equal(cells.at(-1).day, '2026-12-24')

@@ -1,5 +1,4 @@
 // Shared by the widget and the README card.
-export const sum = n => n.reduce((a, b) => a + b, 0)
 const DAY = 86_400_000
 const iso = t => new Date(t).toISOString().slice(0, 10)
 
@@ -19,7 +18,7 @@ export function short(n) {
 /** Whole weeks ending today, Monday first. Colour follows the square root of the day's tokens,
  *  so a huge day stands out and a small one still shows. Days before the first are level x. */
 export function heat({ days, today }, { tool, weeks: want } = {}) {
-  const count = d => Object.entries(days[d] ?? {}).reduce((a, [t, n]) => a + (!tool || t === tool ? sum(n) : 0), 0)
+  const count = d => Object.entries(days[d] ?? {}).reduce((a, [t, n]) => a + (!tool || t === tool ? n : 0), 0)
   const end = Date.parse(today)
   const monday = t => t - ((new Date(t).getUTCDay() + 6) % 7) * DAY
   const first = Math.min(end, ...Object.keys(days).map(Date.parse))
@@ -40,15 +39,13 @@ export function heat({ days, today }, { tool, weeks: want } = {}) {
 }
 
 /** Lifetime and today's tokens, overall and per tool. Fresh means not re-read from cache. */
-export function totals({ days, today }) {
-  const out = { all: 0, fresh: 0, today: 0, tools: {}, first: {}, since: Object.keys(days).sort()[0] }
+export function totals({ days, today, fresh }) {
+  const out = { all: 0, fresh, today: 0, tools: {}, first: {}, since: Object.keys(days).sort()[0] }
   for (const [day, byTool] of Object.entries(days)) {
     for (const [tool, n] of Object.entries(byTool)) {
-      const s = sum(n)
-      out.all += s
-      out.fresh += s - n[3]
-      out.tools[tool] = (out.tools[tool] ?? 0) + s
-      if (day === today) out.today += s
+      out.all += n
+      out.tools[tool] = (out.tools[tool] ?? 0) + n
+      if (day === today) out.today += n
       if (!(out.first[tool] <= day)) out.first[tool] = day
     }
   }

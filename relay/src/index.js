@@ -1,38 +1,51 @@
 // Listens to your agents, keeps the numbers, and pushes them to everyone looking.
 import { DurableObject } from 'cloudflare:workers'
 import { card } from './card.js'
-import { add, clean, combine, larger } from './days.js'
+import { add, clean, combine, larger, sum } from './days.js'
 import { follow, pace, read } from './events.js'
 
 const open = { 'access-control-allow-origin': '*' }
 
+const FRESH = 5_000
+let cached = { at: 0 } // each Cloudflare machine asks for the numbers at most once every five seconds
+
+async function picture(site) {
+  if (Date.now() - cached.at > FRESH) cached = { at: Date.now(), state: site.state() }
+  try { return await cached.state } catch (e) { cached = { at: 0 }; throw e }
+}
+
 export default {
   async fetch(req, env) {
-    const { pathname } = new URL(req.url)
+    const { pathname, searchParams } = new URL(req.url)
     const site = env.SITE.getByName('main')
 
-    // /from/<source>/v1/logs is where Claude Code and Codex report. A source is one computer, or the cloud.
-    const [, source, what] = pathname.match(/^\/from\/([a-z0-9-]{1,40})\/(v1\/logs|history)$/) ?? []
-    if (source && req.method === 'POST') {
+    // Writing, or reading more than the public may, takes the key.
+    const [, source, what] = pathname.match(/^\/from\/([a-z0-9-]{1,40})(?:\/(v1\/logs|history))?$/) ?? []
+    if (source || pathname === '/sources' || pathname === '/delay') {
       if (!env.KEY || !(await same(req.headers.get('authorization') ?? '', `Bearer ${env.KEY}`))) return new Response('Wrong key', { status: 401 })
+      if (pathname === '/sources') return Response.json(await site.sources())
+      if (source && req.method === 'DELETE') return Response.json(await site.forget(source, searchParams.get('day')))
+      if (req.method !== 'POST') return new Response('Not found', { status: 404 })
       let body
       try { body = await req.json() } catch { return new Response('JSON only', { status: 400 }) }
-      if (what === 'history') await site.history(source, clean(body.days), body.zone)
-      else {
+      if (pathname === '/delay') await site.delay(body.minutes)
+      else if (what === 'history') await site.history(source, clean(body.days), body.zone)
+      else if (what) {
         const events = read(body)
         if (events.length) await site.hear(source, events)
       }
       return Response.json({})
     }
+
+    if (!['/live', '/state', '/card.svg'].includes(pathname)) return new Response('Not found', { status: 404 })
+    const { success } = await env.READS.limit({ key: req.headers.get('cf-connecting-ip') ?? '' })
+    if (!success) return new Response('Slow down', { status: 429, headers: { ...open, 'retry-after': '60' } })
     if (pathname === '/live') {
       if (req.headers.get('upgrade') !== 'websocket') return new Response('WebSocket only', { status: 426 })
       return site.fetch(req)
     }
-    if (pathname === '/state') return Response.json(await site.state(), { headers: { ...open, 'cache-control': 'public, max-age=10' } })
-    if (pathname === '/card.svg') {
-      return new Response(card(await site.state()), { headers: { ...open, 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=300' } })
-    }
-    return new Response('Not found', { status: 404 })
+    if (pathname === '/state') return Response.json(await picture(site), { headers: { ...open, 'cache-control': 'public, max-age=10' } })
+    return new Response(card(await picture(site)), { headers: { ...open, 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=300' } })
   },
 }
 
@@ -49,6 +62,7 @@ export class Site extends DurableObject {
     this.sql(`CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, until INTEGER, a TEXT)`)
     this.sql(`CREATE TABLE IF NOT EXISTS seen (id TEXT PRIMARY KEY, at INTEGER)`)
     this.sql(`CREATE TABLE IF NOT EXISTS about (k TEXT PRIMARY KEY, v TEXT)`)
+    this.sql(`CREATE TABLE IF NOT EXISTS past (at INTEGER PRIMARY KEY, state TEXT)`)
   }
 
   get(k) { const [row] = this.sql('SELECT v FROM about WHERE k = ?', k); return row && JSON.parse(row.v) }
@@ -58,6 +72,7 @@ export class Site extends DurableObject {
   tokens(source, day, tool, change) {
     const [row] = this.sql('SELECT n FROM days WHERE source = ? AND day = ? AND tool = ?', source, day, tool)
     this.sql('INSERT OR REPLACE INTO days VALUES (?, ?, ?, ?)', source, day, tool, JSON.stringify(change(row && JSON.parse(row.n))))
+    this.sums = null
   }
 
   async hear(source, events) {
@@ -76,8 +91,11 @@ export class Site extends DurableObject {
       const a = follow(row && JSON.parse(row.a), e)
       this.sql('INSERT OR REPLACE INTO agents VALUES (?, ?, ?)', id, a.until, JSON.stringify(a))
     }
-    this.sql('DELETE FROM seen WHERE at < ?', now - 2 * 86_400_000)
-    this.sql('DELETE FROM agents WHERE until < ?', now - 3_600_000)
+    if (now - (this.swept ?? 0) > 3_600_000) {
+      this.swept = now
+      this.sql('DELETE FROM seen WHERE at < ?', now - 2 * 86_400_000)
+      this.sql('DELETE FROM agents WHERE until < ?', now - 3_600_000)
+    }
     await this.tell([...changed])
   }
 
@@ -87,30 +105,84 @@ export class Site extends DurableObject {
     await this.tell(Object.keys(days))
   }
 
+  /** Who has reported, so a stranger's numbers can be found. */
+  sources() {
+    const out = {}
+    for (const { source, day, tool, n } of this.sql('SELECT * FROM days ORDER BY day')) {
+      const s = (out[source] ??= { tokens: 0, days: 0, biggest: { tokens: 0 } }), tokens = sum(JSON.parse(n))
+      s.tokens += tokens
+      s.days++
+      if (tokens > s.biggest.tokens) s.biggest = { day, tool, tokens }
+    }
+    return out
+  }
+
+  /** Drop a source, or one day of it. Returns what was dropped. */
+  async forget(source, day) {
+    const where = `WHERE source = ?1 AND (?2 IS NULL OR day = ?2)`
+    const gone = this.sql(`SELECT day, tool, n FROM days ${where}`, source, day)
+    this.sql(`DELETE FROM days ${where}`, source, day)
+    if (!day) this.sql(`DELETE FROM agents WHERE substr(id, 1, ?) = ?`, source.length + 1, source + '/')
+    this.sql('DELETE FROM past')
+    this.sums = null
+    await this.tell(null)
+    return gone.map(g => ({ day: g.day, tool: g.tool, tokens: sum(JSON.parse(g.n)) }))
+  }
+
+  async delay(minutes) {
+    this.set('delay', Math.min(1440, Math.max(0, Math.trunc(minutes) || 0)))
+    this.sql('DELETE FROM past')
+    await this.tell(null)
+  }
+
+  /** What the public sees: the present, or with a delay, a picture taken that long ago. */
   state(now = Date.now()) {
+    const delay = this.get('delay') ?? 0
+    if (!delay) return this.present(now)
+    const [row] = this.sql('SELECT state FROM past WHERE at <= ? ORDER BY at DESC LIMIT 1', now - delay * 60_000)
+    if (row) return { ...JSON.parse(row.state), now, delay }
+    // Nothing old enough yet, so say nothing about today.
+    const s = this.present(now), { [s.today]: _, ...days } = s.days
+    return { ...s, delay, agents: [], last: null, days }
+  }
+
+  present(now) {
     const agents = this.sql('SELECT a FROM agents WHERE until > ?', now).map(r => JSON.parse(r.a))
       .sort((a, b) => a.tool.localeCompare(b.tool) || a.helper - b.helper)
       .map(a => ({ tool: a.tool, helper: a.helper, pace: pace(a, now) }))
-    return { v: 2, now, today: this.day(now), agents, last: this.get('last') ?? null, days: combine(this.sql('SELECT day, tool, n FROM days')) }
+    this.sums ??= combine(this.sql('SELECT day, tool, n FROM days'))
+    return { v: 3, now, at: now, today: this.day(now), agents, last: this.get('last') ?? null, ...this.sums }
   }
 
-  /** Send everyone the present, plus only the days that changed. */
+  /** Send everyone the news, with only the days that changed. Null means send every day afresh. */
   async tell(changed) {
     const now = Date.now(), last = this.get('last')
     const working = this.sql('SELECT until FROM agents WHERE until > ? ORDER BY until', now)
     // Remember the most agents that worked together in the latest stretch, for when it's over.
     if (working.length) this.set('last', { n: last && now - last.at < 1_800_000 ? Math.max(last.n, working.length) : working.length, at: now })
-    if (working.length) await this.ctx.storage.setAlarm(working[0].until + 500)
+    let next = working.length ? working[0].until + 500 : Infinity
+    const delay = (this.get('delay') ?? 0) * 60_000
+    if (delay) {
+      const [newest] = this.sql('SELECT max(at) AS at FROM past')
+      if (now - (newest.at ?? 0) >= 60_000) this.sql('INSERT OR REPLACE INTO past VALUES (?, ?)', now, JSON.stringify(this.present(now)))
+      else next = Math.min(next, newest.at + 60_000)
+      this.sql('DELETE FROM past WHERE at < (SELECT max(at) FROM past WHERE at <= ?)', now - delay)
+      const [due] = this.sql('SELECT min(at) AS at FROM past WHERE at > ?', now - delay)
+      if (due.at) next = Math.min(next, due.at + delay + 500)
+      changed = null
+    }
+    if (next < Infinity) await this.ctx.storage.setAlarm(Math.max(next, now + 1000))
     const sockets = this.ctx.getWebSockets()
     if (!sockets.length) return
     const s = this.state(now)
-    const message = JSON.stringify({ ...s, days: Object.fromEntries(changed.map(d => [d, s.days[d]])) })
+    const message = JSON.stringify(changed ? { ...s, part: true, days: Object.fromEntries(changed.map(d => [d, s.days[d]])) } : s)
     for (const ws of sockets) { try { ws.send(message) } catch { /* it just left */ } }
   }
 
   alarm() { return this.tell([]) }
 
   fetch() {
+    if (this.ctx.getWebSockets().length >= 5000) return new Response('Full', { status: 503 })
     const [client, server] = Object.values(new WebSocketPair())
     this.ctx.acceptWebSocket(server)
     server.send(JSON.stringify(this.state()))

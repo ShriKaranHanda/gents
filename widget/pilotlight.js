@@ -111,12 +111,12 @@ class PilotLight extends HTMLElement {
   /** Takes a whole state, or a later one holding only the days that changed. */
   update(state) {
     this.#skew = state.now - Date.now()
-    this.#state = { ...state, days: { ...this.#state?.days, ...state.days } }
+    this.#state = { ...state, days: state.part ? { ...this.#state?.days, ...state.days } : state.days }
     this.#render()
   }
 
   // Without a connection we can't say what's working now, only what was.
-  #live() { return !this.#lost || Date.now() - this.#lost < 60_000 }
+  #live() { return !this.#state.delay && (!this.#lost || Date.now() - this.#lost < 60_000) }
 
   #render() {
     this.#sums = totals(this.#state)
@@ -136,7 +136,7 @@ class PilotLight extends HTMLElement {
     const s = this.#state, live = this.#live(), agents = live ? s.agents : []
     const dots = this.$('.dots')
     dots.classList.toggle('idle', !agents.length)
-    const last = !live && s.agents.length ? { n: s.agents.length, at: s.now } : s.last
+    const last = !live && s.agents.length ? { n: s.agents.length, at: s.at } : s.last
     const n = Math.min(agents.length || last?.n || 1, 40)
     while (dots.children.length > n) dots.lastChild.remove()
     while (dots.children.length < n) dots.append(make('i', {}))

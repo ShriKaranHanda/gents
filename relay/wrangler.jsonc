@@ -3,6 +3,7 @@
   "main": "src/index.js",
   "compatibility_date": "2026-09-03",
   "assets": { "directory": "../widget" },
+  "ratelimits": [{ "name": "READS", "namespace_id": "7201", "simple": { "limit": 60, "period": 60 } }],
   "durable_objects": { "bindings": [{ "name": "SITE", "class_name": "Site" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Site"] }]
 }
