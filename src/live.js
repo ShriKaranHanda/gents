@@ -53,16 +53,17 @@ export const tools = {
   },
   codex: {
     roots: () => [join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'sessions')],
-    read(lines) {
-      let working = false, helper = false
+    // Codex still writes a few events after a turn closes, so only a start opens one.
+    // A turn so long that its start is above the tail is taken as open.
+    read(lines, path, cut) {
+      let working = cut, helper = false
       const uses = []
       for (const l of lines) {
         const p = l.payload ?? {}
         if (l.type === 'session_meta') helper = typeof p.source === 'object' && p.source !== null && 'subagent' in p.source
-        else if (l.type === 'response_item') working = true
         if (l.type !== 'event_msg') continue
-        if (/^(task|turn)_(complete|aborted)$/.test(p.type)) working = false
-        else if (p.type !== 'token_count') working = true
+        if (/^(task|turn)_started$/.test(p.type)) working = true
+        else if (/^(task|turn)_(complete|aborted)$/.test(p.type)) working = false
         const u = p.type === 'token_count' && p.info?.last_token_usage
         if (u) uses.push([Date.parse(l.timestamp), (u.input_tokens || 0) + (u.output_tokens || 0)])
       }
@@ -124,7 +125,7 @@ export async function workingAgents(now = Date.now()) {
         const key = s.size + ':' + s.mtimeMs
         let hit = cache.get(path)
         if (hit?.key !== key) {
-          try { hit = { key, ...t.read(await tail(path, s.size), path) } } catch { continue }
+          try { hit = { key, ...t.read(await tail(path, s.size), path, s.size > TAIL) } } catch { continue }
           cache.set(path, hit)
         }
         if (!(known ?? hit.working)) continue

@@ -8,7 +8,7 @@ import { card } from '../relay/src/card.js'
 import { sync } from '../src/collector.js'
 import { countTokens } from '../src/counts.js'
 import { merge, sum } from '../src/ledger.js'
-import { workingAgents } from '../src/live.js'
+import { tools, workingAgents } from '../src/live.js'
 import { clean } from '../src/payload.js'
 import { heat, short, totals } from '../widget/heat.js'
 import { fakeHome, SECRET } from './fixture.js'
@@ -41,6 +41,16 @@ test("a session's own status beats its log, and a dead process never counts", as
   const log = join(home, `.claude/projects/-${SECRET}/busy.jsonl`), old = new Date(Date.now() - 3600_000)
   utimesSync(log, old, old)
   assert.equal((await workingAgents()).filter(a => a.tool === 'claude' && !a.helper).length, 1, 'an hour-long command is still work')
+})
+
+test('a finished Codex turn stays finished until the next one starts', () => {
+  const event = type => ({ type: 'event_msg', timestamp: '2026-12-24T10:00:00Z', payload: { type } })
+  const working = (types, cut = false) => tools.codex.read(types.map(event), '', cut).working
+  assert.equal(working(['task_started', 'task_complete', 'thread_settings_applied', 'item_completed']), false)
+  assert.equal(working(['task_started', 'turn_aborted', 'task_started', 'item_completed']), true)
+  assert.equal(working(['thread_settings_applied']), false, 'open, but not asked anything yet')
+  assert.equal(working(['item_completed'], true), true, 'the start is above the tail')
+  assert.equal(working(['item_completed', 'task_complete', 'item_completed'], true), false)
 })
 
 test('the ledger keeps a day after its logs are deleted', () => {
