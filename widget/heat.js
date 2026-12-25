@@ -24,16 +24,16 @@ export function short(n) {
 /** $12.34, then $1,234 once cents stop mattering */
 export const money = n => '$' + n.toLocaleString('en-US', n < 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })
 
-/** $1,234.56, for the number that climbs */
-export const cents = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+/** The number that climbs, in full: $1,234.56 or 1,234,567 */
+export const full = (n, dollars) => (dollars ? '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(n).toLocaleString('en-US'))
 
 /** The same state measured in what the page leads with: dollars, or tokens if it asks for them or the relay has no prices. */
 export const measure = (s, show) => (show !== 'tokens' && Object.keys(s.cost ?? {}).length ? { ...s, days: s.cost, dollars: true } : s)
 
 /** The small line under the number. It carries the other number: tokens under dollars, dollars under tokens. */
-export function beneath({ dollars, tokens, cost, who, when = '' }) {
+export function beneath({ dollars, tokens, cost, who, when = '', since = '' }) {
   if (dollars) return `worth of ${who ?? 'AI'}${when}, from ${short(tokens)} tokens`
-  return `${who ? `${who} ` : ''}tokens${when || ' consumed'}${cost ? `, worth ${money(cost)}` : ''}`
+  return `${who ? `${who} ` : ''}tokens${when || ` consumed${cost ? '' : since}`}${cost ? `, worth ${money(cost)}` : ''}`
 }
 
 /** Whole weeks ending today, Monday first unless told otherwise. Colour follows the square root of the day's count,

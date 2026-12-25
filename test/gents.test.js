@@ -8,7 +8,7 @@ import { follow, read } from '../relay/src/events.js'
 import { connect, disconnect } from '../src/connect.js'
 import { cloudKey } from '../relay/src/key.js'
 import { countTokens, fromReport, pricesFrom } from '../src/counts.js'
-import { brand, crowd, heat, money, short, totals } from '../widget/heat.js'
+import { beneath, brand, crowd, heat, money, short, totals } from '../widget/heat.js'
 import { fakeHome, SECRET } from './fixture.js'
 
 const home = process.env.HOME = fakeHome()
@@ -47,7 +47,7 @@ test('every subagent counts as an agent, in both tools', () => {
   }
   assert.equal(most('claude'), 3)
   assert.equal(most('codex'), 2)
-  assert.deepEqual([1, 20, 21].map(crowd), ['1 agent', '20 agents', '20+ agents'])
+  assert.deepEqual([1, 20, 21].map(n => crowd(n)), ['1 agent', '20 agents', '20+ agents'])
 })
 
 // Recorded from a refused Claude Code request and a signed-out Codex.
@@ -150,9 +150,10 @@ test('the heat map ends today, and its days add up to the total', () => {
   assert.equal(new Date(heat(state, { sunday: true }).cells[0].day).getUTCDay(), 0)
   assert.equal(short(11_179_402_526), '11.2B')
   assert.equal(short(999_999_999), '1B')
-  assert.match(card(state), /^<svg[\s\S]*1.03K<[\s\S]*tokens consumed<[\s\S]*<\/svg>$/)
+  assert.match(card(state), /^<svg[\s\S]*1,026<[\s\S]*tokens consumed<[\s\S]*<\/svg>$/)
   assert.match(card({ ...state, cost: { '2026-12-24': { claude: 1234.5 } } }), />\$1,234\.50<[\s\S]*worth of AI, from 1.03K tokens</)
-  assert.match(card({ ...state, cost: { '2026-12-24': { claude: 1234.5 } } }, null, 'tokens'), />1.03K<[\s\S]*tokens consumed, worth \$1,235</)
+  assert.match(card({ ...state, cost: { '2026-12-24': { claude: 1234.5 } } }, null, 'tokens'), />1,026<[\s\S]*tokens consumed, worth \$1,235</)
+  assert.equal(beneath({ tokens: 1026, since: ' since Aug 18' }), 'tokens consumed since Aug 18')
   assert.ok(card(state).includes(brand.d))
   assert.match(card(state, '1318db'), /fill:#1318db/)
   assert.doesNotMatch(card(state, 'red}</style><script>'), /script/)

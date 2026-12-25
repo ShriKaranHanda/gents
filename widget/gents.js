@@ -1,6 +1,6 @@
 // <a-gents src="https://your-relay"></a-gents>
 // Whatever the relay sends is shown as text and numbers, never run or parsed as HTML.
-import { beneath, brand, cents, crowd, heat, measure, money, nameOf, short, totals } from './heat.js'
+import { beneath, brand, crowd, full, heat, measure, money, nameOf, short, totals } from './heat.js'
 
 const HERE = new URL('.', import.meta.url).origin
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -78,7 +78,7 @@ class Gents extends HTMLElement {
   #state; #shows; #skew = 0; #sums; #used; #worth; #map; #tool; #picked = null; #weeks; #fitted; #lost = 0
   #shown = 0; #from = 0; #to = 0; #began = 0; #stops = []
 
-  static observedAttributes = ['weeks', 'week-start', 'show']
+  static observedAttributes = ['weeks', 'week-start', 'show', 'cost']
   attributeChangedCallback() { this.#to = 0; if (this.#state) this.#render() }
 
   connectedCallback() {
@@ -146,13 +146,16 @@ class Gents extends HTMLElement {
     return Math.min(1, tokens / sum(days)) * sum(this.#shows.days)
   }
 
+  // What the relay last said, without any dollars if the page wants none.
+  get #seen() { return this.getAttribute('cost') === 'off' ? { ...this.#state, cost: {} } : this.#state }
+
   // Without a connection we can't say what's working now, only what was.
   #live() { return !this.#state.delay && (!this.#lost || Date.now() - this.#lost < 60_000) }
 
   #render() {
-    this.#shows = measure(this.#state, this.getAttribute('show'))
+    this.#shows = measure(this.#seen, this.getAttribute('show'))
     this.#used = totals(this.#state)
-    this.#worth = totals({ days: this.#state.cost ?? {} })
+    this.#worth = totals({ days: this.#seen.cost ?? {} })
     this.#sums = totals(this.#shows)
     // The count climbs between two numbers that were both really reported, never past the last one.
     // When the page opens, that's from about where it stood 45 seconds ago.
@@ -194,18 +197,19 @@ class Gents extends HTMLElement {
 
   // One headline for whatever you're looking at: everything, one tool, or one day.
   #headline() {
-    const c = this.#map.cells[this.#picked], tool = this.#tool, state = this.#state
-    this.total.textContent = (this.#shows.dollars ? cents : n => this.#say(n))(c ? c.n : tool ? this.#sums.tools[tool] : this.#shown)
+    const c = this.#map.cells[this.#picked], tool = this.#tool, state = this.#seen
+    this.total.textContent = full(c ? c.n : tool ? this.#sums.tools[tool] : this.#shown, this.#shows.dollars)
     if (!c && !tool) this.#fit()
     const one = by => Object.entries(by?.[c.day] ?? {}).reduce((a, [t, x]) => a + (!tool || t === tool ? x : 0), 0)
     const pick = (by, sums) => (c ? one(by) : tool ? sums.tools[tool] : sums.all) ?? 0
     const caption = this.$('#caption')
-    caption.textContent = beneath({ dollars: this.#shows.dollars, tokens: pick(state.days, this.#used), cost: pick(state.cost, this.#worth),
+    const since = tool ? this.#used.first[tool] : this.#used.since
+    const from = options => since ? date(since, { day: 'numeric', ...options }) : ''
+    caption.textContent = beneath({ since: since && ` since ${from({ month: 'short' })}`, dollars: this.#shows.dollars, tokens: pick(state.days, this.#used), cost: pick(state.cost, this.#worth),
       who: tool && nameOf(tool), when: c ? ` on ${date(c.day, { month: 'short', day: 'numeric' })}` : '' })
     // On a narrow page a day's line can wrap and push the map from under the pointer. Then the first half will do.
     if (c && caption.offsetHeight > parseFloat(caption.style.minHeight) + 1) caption.textContent = caption.textContent.split(', ')[0]
-    const since = tool ? this.#used.first[tool] : this.#used.since
-    caption.title = since ? `Since ${date(since, { month: 'long', day: 'numeric' })}. Dollars are what these tokens would cost at API prices.` : ''
+    caption.title = since ? `Since ${from({ month: 'long' })}.${Object.keys(state.cost ?? {}).length ? ' Dollars are what these tokens would cost at API prices.' : ''}` : ''
   }
 
   // A page with huge headings on a narrow screen: shrink the number until it fits.

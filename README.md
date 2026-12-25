@@ -83,7 +83,7 @@ On a dark or strongly coloured background, `--accent: #fff` and a light `color` 
 
 Hide a piece with `display: none`, as in `a-gents::part(tools) { display: none; }`. The small gents name isn't one of the pieces: it stays, in its own lettering and your text colour, with a star beside it, and links here.
 
-Three things are attributes: `show="tokens"` leads with the token count and puts the dollars in the small text, instead of the other way round, `weeks="26"` limits how far back the heat map goes, and `week-start="sunday"` starts weeks on Sunday.
+Four things are attributes: `show="tokens"` leads with the token count and puts the dollars in the small text, instead of the other way round, `cost="off"` leaves dollars out altogether, `weeks="26"` limits how far back the heat map goes, and `week-start="sunday"` starts weeks on Sunday.
 
 ```css
 /* Green squares like GitHub's, a serif number and a card around it */
