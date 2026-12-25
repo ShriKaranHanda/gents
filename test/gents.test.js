@@ -151,7 +151,7 @@ test('the heat map ends today, and its days add up to the total', () => {
   assert.equal(short(11_179_402_526), '11.2B')
   assert.equal(short(999_999_999), '1B')
   assert.match(card(state), /^<svg[\s\S]*1.03K<[\s\S]*tokens consumed<[\s\S]*<\/svg>$/)
-  assert.match(card({ ...state, cost: { '2026-12-24': { claude: 1234.5 } } }), />\$1,235<[\s\S]*worth of AI, from 1.03K tokens</)
+  assert.match(card({ ...state, cost: { '2026-12-24': { claude: 1234.5 } } }), />\$1,234\.50<[\s\S]*worth of AI, from 1.03K tokens</)
   assert.match(card({ ...state, cost: { '2026-12-24': { claude: 1234.5 } } }, null, 'tokens'), />1.03K<[\s\S]*tokens consumed, worth \$1,235</)
   assert.ok(card(state).includes(brand.d))
   assert.match(card(state, '1318db'), /fill:#1318db/)

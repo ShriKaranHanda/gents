@@ -11,8 +11,8 @@ export const brand = { width: 2475, height: 888, base: 673, d: 'M261 888Q160 888
 
 export const nameOf = t => names[t] ?? t[0].toUpperCase() + t.slice(1)
 
-/** 1 agent, 20 agents, 20+ agents */
-export const crowd = n => `${n > 20 ? '20+' : n} agent${n === 1 ? '' : 's'}`
+/** 1 agent, 20 agents, 20+ agents. A demo can ask to count higher. */
+export const crowd = (n, most = 20) => `${n > most ? `${most}+` : n} agent${n === 1 ? '' : 's'}`
 
 export function short(n) {
   for (const [size, unit] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) {
@@ -23,6 +23,9 @@ export function short(n) {
 
 /** $12.34, then $1,234 once cents stop mattering */
 export const money = n => '$' + n.toLocaleString('en-US', n < 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })
+
+/** $1,234.56, for the number that climbs */
+export const cents = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 /** The same state measured in what the page leads with: dollars, or tokens if it asks for them or the relay has no prices. */
 export const measure = (s, show) => (show !== 'tokens' && Object.keys(s.cost ?? {}).length ? { ...s, days: s.cost, dollars: true } : s)

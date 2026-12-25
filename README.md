@@ -5,7 +5,7 @@
 A live widget for your website that shows how much AI you use.
 
 - **One dot for every agent working right now**, breathing faster the more tokens it gets through.
-- **What your tokens would cost at API prices**, climbing while you work, with the token count in the small text. Or the other way round.
+- **What your tokens would cost at API prices**, to the cent, climbing while you work, with the token count in the small text. Or the other way round.
 - **A heat map of your days.** Move over it and the headline becomes that day. Tap a tool to see it alone.
 
 The numbers are self-reported: they come from your own tools, and nobody checks them. They show how much you use AI, not what you made with it, so please don't rank people by them.

@@ -1,6 +1,6 @@
 // <a-gents src="https://your-relay"></a-gents>
 // Whatever the relay sends is shown as text and numbers, never run or parsed as HTML.
-import { beneath, brand, crowd, heat, measure, money, nameOf, short, totals } from './heat.js'
+import { beneath, brand, cents, crowd, heat, measure, money, nameOf, short, totals } from './heat.js'
 
 const HERE = new URL('.', import.meta.url).origin
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -109,7 +109,7 @@ class Gents extends HTMLElement {
     document.fonts?.ready.then(() => { this.#fitted = null; if (this.#state) this.#render() })
     resized.observe(this)
     const clock = setInterval(() => this.#state && this.#now(), 15_000)
-    const count = setInterval(() => this.#count(), 100)
+    const count = setInterval(() => this.#count(), 50)
     this.#stops = [() => resized.disconnect(), () => clearInterval(clock), () => clearInterval(count)]
     if (this.getAttribute('src') !== 'none') this.#connect()
   }
@@ -138,6 +138,14 @@ class Gents extends HTMLElement {
     this.#render()
   }
 
+  // What the agents working now got through in the last 45 seconds, going by their pace and today's prices.
+  #lately() {
+    const { agents, today, days } = this.#state, sum = by => Object.values(by?.[today] ?? {}).reduce((a, b) => a + b, 0)
+    if (!this.#live() || !sum(days)) return 0
+    const tokens = agents.reduce((a, b) => a + b.pace, 0) * .75
+    return Math.min(1, tokens / sum(days)) * sum(this.#shows.days)
+  }
+
   // Without a connection we can't say what's working now, only what was.
   #live() { return !this.#state.delay && (!this.#lost || Date.now() - this.#lost < 60_000) }
 
@@ -147,9 +155,11 @@ class Gents extends HTMLElement {
     this.#worth = totals({ days: this.#state.cost ?? {} })
     this.#sums = totals(this.#shows)
     // The count climbs between two numbers that were both really reported, never past the last one.
+    // When the page opens, that's from about where it stood 45 seconds ago.
     if (this.#sums.all !== this.#to) {
-      this.#from = this.#to && this.#live() ? this.#shown : this.#sums.all
+      this.#from = this.#to && this.#live() ? this.#shown : this.#sums.all - this.#lately()
       this.#to = this.#sums.all
+      this.#shown = this.#from
       this.#began = performance.now()
     }
     // The name sits in the corner, or at the very end when everything is centred.
@@ -168,7 +178,7 @@ class Gents extends HTMLElement {
     const dots = this.$('.dots')
     dots.classList.toggle('idle', !agents.length)
     const last = !live && s.agents.length ? { n: s.agents.length, at: s.at } : s.last
-    const n = Math.min(agents.length || last?.n || 1, 20)
+    const n = Math.min(agents.length || last?.n || 1, s.most ?? 20)
     while (dots.children.length > n) dots.lastChild.remove()
     while (dots.children.length < n) dots.append(make('i', {}))
     // Each dot breathes at its agent's pace: 3.6 seconds when slow, 1.2 when racing.
@@ -176,7 +186,7 @@ class Gents extends HTMLElement {
       const t = `${(3.6 - 2.4 * Math.min(1, Math.max(0, (Math.log10(a.pace + 1) - 3.5) / 3))).toFixed(1)}s`
       if (dots.children[i].style.getPropertyValue('--t') !== t) dots.children[i].style.setProperty('--t', t)
     })
-    this.$('#agents').textContent = agents.length ? `${crowd(agents.length)} working now`
+    this.$('#agents').textContent = agents.length ? `${crowd(agents.length, s.most)} working now`
       : last ? `${crowd(last.n)}, ${ago(Date.now() + this.#skew - last.at)}` : 'No agents yet'
   }
 
@@ -185,7 +195,7 @@ class Gents extends HTMLElement {
   // One headline for whatever you're looking at: everything, one tool, or one day.
   #headline() {
     const c = this.#map.cells[this.#picked], tool = this.#tool, state = this.#state
-    this.total.textContent = this.#say(c ? c.n : tool ? this.#sums.tools[tool] : this.#shown)
+    this.total.textContent = (this.#shows.dollars ? cents : n => this.#say(n))(c ? c.n : tool ? this.#sums.tools[tool] : this.#shown)
     if (!c && !tool) this.#fit()
     const one = by => Object.entries(by?.[c.day] ?? {}).reduce((a, [t, x]) => a + (!tool || t === tool ? x : 0), 0)
     const pick = (by, sums) => (c ? one(by) : tool ? sums.tools[tool] : sums.all) ?? 0
@@ -208,7 +218,7 @@ class Gents extends HTMLElement {
   }
 
   #count() {
-    const k = Math.min(1, (performance.now() - this.#began) / 45_000)
+    const k = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : Math.min(1, (performance.now() - this.#began) / 45_000)
     const n = this.#from + (this.#to - this.#from) * k
     if (n === this.#shown || !this.#map) return
     this.#shown = n
