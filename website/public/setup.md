@@ -87,7 +87,7 @@ It already takes its font, size and colour from the page, and has no box or back
 4. Set `--radius: 0` if the site has square corners.
 5. Serve the site over http, because browsers block module scripts on `file://`. Look at it in a browser, on a wide screen and a phone, in light and dark. It should be no louder than the sections beside it.
 
-`--align: center` centres it, `show="tokens"` leads with the token count instead of the dollars, `cost="off"` leaves dollars out altogether, and `weeks="26"` limits how far back it goes. Every other option is under "Make it match your site" in the README. Keep the small gents name: it's part of the widget.
+`--align: center` centres it, `show="tokens"` leads with the token count instead of the dollars, `cost="off"` leaves dollars out altogether, `cents="on"` adds cents, and `weeks="26"` limits how far back it goes. Every other option is under "Make it match your site" in the README. Keep the small gents name: it's part of the widget.
 
 ## 5. Finish
 

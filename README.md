@@ -5,7 +5,7 @@
 A live widget for your website that shows how much AI you use.
 
 - **One dot for every agent working right now**, breathing faster the more tokens it gets through.
-- **What your tokens would cost at API prices**, to the cent, climbing while you work, with the token count in the small text. Or the other way round.
+- **What your tokens would cost at API prices**, climbing while you work, with the token count in the small text. Or the other way round.
 - **A heat map of your days.** Move over it and the headline becomes that day. Tap a tool to see it alone.
 
 The numbers are self-reported: they come from your own tools, and nobody checks them. They show how much you use AI, not what you made with it, so please don't rank people by them.
@@ -83,7 +83,7 @@ On a dark or strongly coloured background, `--accent: #fff` and a light `color` 
 
 Hide a piece with `display: none`, as in `a-gents::part(tools) { display: none; }`. The small gents name isn't one of the pieces: it stays, in its own lettering and your text colour, with a star beside it, and links here.
 
-Four things are attributes: `show="tokens"` leads with the token count and puts the dollars in the small text, instead of the other way round, `cost="off"` leaves dollars out altogether, `weeks="26"` limits how far back the heat map goes, and `week-start="sunday"` starts weeks on Sunday.
+Five things are attributes: `show="tokens"` leads with the token count and puts the dollars in the small text, instead of the other way round, `cost="off"` leaves dollars out altogether, `cents="on"` adds cents to the big number, `weeks="26"` limits how far back the heat map goes, and `week-start="sunday"` starts weeks on Sunday.
 
 ```css
 /* Green squares like GitHub's, a serif number and a card around it */
@@ -95,7 +95,7 @@ a-gents {
 a-gents h2 { font: 500 3rem/1.1 Georgia, serif; }
 ```
 
-The words are in English and can't be changed yet. The GitHub README image takes two settings, the main colour and what it leads with: `card.svg?accent=1318db&show=tokens`.
+The words are in English and can't be changed yet. The GitHub README image takes three settings, the main colour, what it leads with and cents: `card.svg?accent=1318db&show=tokens` or `card.svg?cents=on`.
 
 ## What gets sent, and what's public
 

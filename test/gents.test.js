@@ -8,7 +8,7 @@ import { follow, read } from '../relay/src/events.js'
 import { connect, disconnect } from '../src/connect.js'
 import { cloudKey } from '../relay/src/key.js'
 import { countTokens, fromReport, pricesFrom } from '../src/counts.js'
-import { beneath, brand, crowd, heat, money, short, totals } from '../widget/heat.js'
+import { beneath, big, brand, crowd, heat, money, short, totals } from '../widget/heat.js'
 import { fakeHome, SECRET } from './fixture.js'
 
 const home = process.env.HOME = fakeHome()
@@ -104,7 +104,7 @@ test('dollars: Claude says what it cost, Codex is worked out, and a newer histor
   assert.deepEqual(larger([5, 0, 0, 0, 9], [5, 0, 0, 0]), [5, 0, 0, 0, 9], 'a history without prices takes none away')
   assert.deepEqual(clean({ '2026-12-24': { claude: [1, 0, 0, 0, 5], codex: [1, 0, 0, 0, -5] } }), { '2026-12-24': { claude: [1, 0, 0, 0, 5], codex: [1, 0, 0, 0] } })
   assert.deepEqual(combine([{ day: 'd', tool: 'claude', n: '[1,0,0,0,1500000]' }, { day: 'd', tool: 'claude', n: '[1,0,0,0]' }]).cost, { d: { claude: 1.5 } })
-  assert.deepEqual([money(0), money(12.345), money(9876.5)], ['$0.00', '$12.35', '$9,877'])
+  assert.deepEqual([money(0), money(.4), money(12.345), money(9876.5), big(12.345, { dollars: true, cents: true }), big(1234.5)], ['$0', '<$1', '$12', '$9,877', '$12.35', '1,235'])
   const report = missing => ({ daily: [{ period: 'd', agents: [{ agent: 'claude', inputTokens: 100, totalCost: .5, modelBreakdowns: [{ modelName: 'new', missingPricing: missing, inputTokens: 100, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 }] }] }] })
   assert.deepEqual([fromReport(report(false)).d.claude, fromReport(report(true)).d.claude], [[100, 0, 0, 0, 500_000], [100, 0, 0, 0]])
 })
@@ -151,7 +151,7 @@ test('the heat map ends today, and its days add up to the total', () => {
   assert.equal(short(11_179_402_526), '11.2B')
   assert.equal(short(999_999_999), '1B')
   assert.match(card(state), /^<svg[\s\S]*1,026<[\s\S]*tokens consumed<[\s\S]*<\/svg>$/)
-  assert.match(card({ ...state, cost: { '2026-12-24': { claude: 1234.5 } } }), />\$1,234\.50<[\s\S]*worth of AI, from 1.03K tokens</)
+  assert.match(card({ ...state, cost: { '2026-12-24': { claude: 1234.5 } } }), />\$1,235<[\s\S]*worth of AI, from 1.03K tokens</)
   assert.match(card({ ...state, cost: { '2026-12-24': { claude: 1234.5 } } }, null, 'tokens'), />1,026<[\s\S]*tokens consumed, worth \$1,235</)
   assert.equal(beneath({ tokens: 1026, since: ' since Aug 18' }), 'tokens consumed since Aug 18')
   assert.ok(card(state).includes(brand.d))

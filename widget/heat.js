@@ -21,11 +21,14 @@ export function short(n) {
   return String(n)
 }
 
-/** $12.34, then $1,234 once cents stop mattering */
-export const money = n => '$' + n.toLocaleString('en-US', n < 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })
+/** $1,234, and <$1 for a few cents */
+export const money = n => (n > 0 && n < 1 ? '<$1' : '$' + Math.round(n).toLocaleString('en-US'))
 
-/** The number that climbs, in full: $1,234.56 or 1,234,567 */
-export const full = (n, dollars) => (dollars ? '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(n).toLocaleString('en-US'))
+/** The big number: $1,234, or $1,234.56 with cents, or 1,234,567 tokens */
+export function big(n, { dollars, cents } = {}) {
+  if (!dollars) return Math.round(n).toLocaleString('en-US')
+  return cents ? '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : money(n)
+}
 
 /** The same state measured in what the page leads with: dollars, or tokens if it asks for them or the relay has no prices. */
 export const measure = (s, show) => (show !== 'tokens' && Object.keys(s.cost ?? {}).length ? { ...s, days: s.cost, dollars: true } : s)

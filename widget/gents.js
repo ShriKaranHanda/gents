@@ -1,6 +1,6 @@
 // <a-gents src="https://your-relay"></a-gents>
 // Whatever the relay sends is shown as text and numbers, never run or parsed as HTML.
-import { beneath, brand, crowd, full, heat, measure, money, nameOf, short, totals } from './heat.js'
+import { beneath, big, brand, crowd, heat, measure, money, nameOf, short, totals } from './heat.js'
 
 const HERE = new URL('.', import.meta.url).origin
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -78,7 +78,7 @@ class Gents extends HTMLElement {
   #state; #shows; #skew = 0; #sums; #used; #worth; #map; #tool; #picked = null; #weeks; #fitted; #lost = 0
   #shown = {}; #from = {}; #to = null; #began = 0; #stops = []
 
-  static observedAttributes = ['weeks', 'week-start', 'show', 'cost']
+  static observedAttributes = ['weeks', 'week-start', 'show', 'cost', 'cents']
   attributeChangedCallback() { this.#to = null; if (this.#state) this.#render() }
 
   connectedCallback() {
@@ -203,7 +203,7 @@ class Gents extends HTMLElement {
   // One headline for whatever you're looking at: everything, one tool, or one day.
   #headline() {
     const c = this.#map.cells[this.#picked], tool = this.#tool, state = this.#seen
-    this.total.textContent = full(c ? c.n : tool ? this.#shown[tool] : this.#all(), this.#shows.dollars)
+    this.total.textContent = big(c ? c.n : tool ? this.#shown[tool] : this.#all(), { dollars: this.#shows.dollars, cents: this.getAttribute('cents') === 'on' })
     if (!c && !tool) this.#fit()
     const one = by => Object.entries(by?.[c.day] ?? {}).reduce((a, [t, x]) => a + (!tool || t === tool ? x : 0), 0)
     const pick = (by, sums) => (c ? one(by) : tool ? sums.tools[tool] : sums.all) ?? 0

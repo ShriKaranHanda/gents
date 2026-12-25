@@ -52,7 +52,7 @@ export default {
       return site.fetch(req)
     }
     if (pathname === '/state') return Response.json(await picture(site), { headers: { ...open, 'cache-control': 'public, max-age=10' } })
-    return new Response(card(await picture(site), searchParams.get('accent'), searchParams.get('show')), { headers: { ...open, 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=300' } })
+    return new Response(card(await picture(site), searchParams.get('accent'), searchParams.get('show'), searchParams.get('cents')), { headers: { ...open, 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=300' } })
   },
 }
 
