@@ -33,6 +33,9 @@ const css = `
 @keyframes breathe { 50% { opacity:.35; } }
 @keyframes arrive { from { transform:scale(0); } }
 ::slotted(h2) { margin:0 !important; padding:0 !important; border:0 !important; white-space:nowrap; }
+.sums { display:flex; justify-content:var(--align); flex-wrap:wrap; gap:.3em 1.4em; }
+.sums div { max-width:100%; }
+[hidden] { display:none !important; }
 .soft { color:var(--soft); }
 .chart { display:grid; justify-content:var(--align); }
 .map { display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,var(--cell)); grid-auto-columns:var(--cell); gap:var(--gap); margin-top:1em; touch-action:pan-y; cursor:default; }
@@ -64,8 +67,10 @@ const html = `<style>${css}</style>
     <p class="now" part="agents"><span class="dots" aria-hidden="true"></span><span id="agents"></span></p>
     <span class="brand"><a href="https://github.com/ShriKaranHanda/gents" target="_blank" rel="noopener" title="Star gents on GitHub" aria-label="Star gents on GitHub"><svg viewBox="0 0 ${brand.width} ${brand.height}" aria-hidden="true"><path d="${brand.d}"/></svg><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3-5.6-3.1-5.6 3.1L7.6 14 3 9.6l6.3-.8z"/></svg></a></span>
   </div>
-  <slot></slot>
-  <p class="soft" id="caption" part="caption"></p>
+  <div class="sums">
+    <div id="main"><slot></slot><p class="soft" id="caption" part="caption"></p></div>
+    <div id="used" hidden><slot name="tokens"></slot><p class="soft" id="when" part="caption"></p></div>
+  </div>
   <div class="chart">
     <div class="map" part="map" tabindex="0" role="img"></div>
     <div class="months soft" part="months" aria-hidden="true"></div>
@@ -78,7 +83,7 @@ class Gents extends HTMLElement {
   #state; #spent; #skew = 0; #sums; #used; #map; #tool; #picked = null; #weeks; #fitted; #lost = 0
   #shown = 0; #from = 0; #to = 0; #began = 0; #stops = []
 
-  static observedAttributes = ['weeks', 'week-start']
+  static observedAttributes = ['weeks', 'week-start', 'tokens']
   attributeChangedCallback() { if (this.#state) this.#render() }
 
   connectedCallback() {
@@ -86,7 +91,8 @@ class Gents extends HTMLElement {
     root.innerHTML = html
     this.$ = s => root.querySelector(s)
     // It looks like a heading but changes all the time, so it isn't announced as one.
-    this.total = this.querySelector('h2') ?? this.appendChild(make('h2', { role: 'presentation' }))
+    this.total = this.querySelector('h2:not([slot])') ?? this.appendChild(make('h2', { role: 'presentation' }))
+    this.count = this.querySelector('h2[slot=tokens]') ?? this.appendChild(make('h2', { role: 'presentation', slot: 'tokens' }))
     this.#weeks = null
     const map = this.$('.map')
     const point = e => {
@@ -103,7 +109,7 @@ class Gents extends HTMLElement {
       e.preventDefault()
       const last = this.#map.cells.length - 1
       this.#pick(Math.min(last, Math.max(0, this.#picked == null ? last : this.#picked + step)))
-      this.$('#say').textContent = `${this.total.textContent} ${this.$('#caption').textContent}`
+      this.$('#say').textContent = `${this.total.textContent} ${this.$('#caption').textContent}${this.$('#used').hidden ? '' : `, ${this.count.textContent} ${this.$('#when').textContent}`}`
     })
     const resized = new ResizeObserver(() => this.#state && this.#render())
     document.fonts?.ready.then(() => { this.#fitted = null; if (this.#state) this.#render() })
@@ -187,14 +193,17 @@ class Gents extends HTMLElement {
     const n = c ? c.n : this.#tool ? s.tools[this.#tool] : this.#shown
     this.total.textContent = this.#say(n)
     if (!c && !this.#tool) this.#fit()
-    // In dollars, the caption also says how many tokens that is, rounded.
-    const day = c && Object.entries(this.#state.days[c.day] ?? {}).reduce((a, [t, x]) => a + (!tool || t === tool ? x : 0), 0)
-    const tokens = this.#spent.dollars ? `${short(c ? day : tool ? used.tools[tool] : used.all)} ${who}tokens` : `${who}tokens`
-    const since = tool ? used.first[tool] : used.since
-    this.$('#caption').textContent = c ? `${tokens} on ${date(c.day, { weekday: 'short', month: 'short', day: 'numeric' })}`
-      : !since ? 'tokens'
-      : this.#spent.dollars ? `${tokens} at API prices since ${date(since, { month: 'short', day: 'numeric' })}`
-      : `${tokens} since ${date(since, { month: 'long', day: 'numeric' })}`
+    const since = tool ? used.first[tool] : used.since, money = this.#spent.dollars
+    const brief = { month: 'short', day: 'numeric' }, when = c ? ` on ${date(c.day, brief)}` : since ? ` since ${date(since, money ? brief : { month: 'long', day: 'numeric' })}` : ''
+    const what = money ? `of ${tool ? nameOf(tool) : 'AI'} put to work` : `${who}tokens`
+    // Beside the dollars, how many tokens that is, unless the page says tokens="off".
+    const both = money && this.getAttribute('tokens') !== 'off'
+    this.$('#used').hidden = !both
+    this.$('#caption').textContent = both ? what : what + when
+    this.$('#main').title = money ? `What these tokens would cost at API prices${when}` : ''
+    if (!both) return
+    this.count.textContent = short(c ? Object.entries(this.#state.days[c.day] ?? {}).reduce((a, [t, x]) => a + (!tool || t === tool ? x : 0), 0) : tool ? used.tools[tool] : used.all)
+    this.$('#when').textContent = c ? `tokens${when}` : 'tokens consumed'
   }
 
   // A page with huge headings on a narrow screen: shrink the number until it fits.
@@ -262,9 +271,10 @@ class Gents extends HTMLElement {
 
   #pick(i) {
     if (!this.#map || i === this.#picked) return
-    // Hold the caption's height, so the map doesn't move under the pointer if the words wrap differently.
-    if (this.#picked == null) this.$('#caption').style.minHeight = `${this.$('#caption').offsetHeight}px`
-    if (i == null) this.$('#caption').style.minHeight = ''
+    // Hold the numbers' size, so nothing moves under the pointer when the words change.
+    const sums = this.$('.sums'), main = this.$('#main')
+    if (this.#picked == null) { sums.style.minHeight = `${sums.offsetHeight}px`; main.style.minWidth = `${main.offsetWidth}px` }
+    if (i == null) sums.style.minHeight = main.style.minWidth = ''
     const cells = this.$('.map').children
     cells[this.#picked]?.classList.remove('on')
     this.#picked = i

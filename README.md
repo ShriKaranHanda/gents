@@ -5,7 +5,7 @@
 A live widget for your website that shows how much AI you use.
 
 - **One dot for every agent working right now**, breathing faster the more tokens it gets through.
-- **What your tokens would cost at API prices**, climbing while you work, with the token count beside it.
+- **What your tokens would cost at API prices**, climbing while you work, with the token count beside them.
 - **A heat map of your days.** Move over it and the headline becomes that day. Tap a tool to see it alone.
 
 The numbers are self-reported: they come from your own tools, and nobody checks them. They show how much you use AI, not what you made with it, so please don't rank people by them.
@@ -83,7 +83,7 @@ On a dark or strongly coloured background, `--accent: #fff` and a light `color` 
 
 Hide a piece with `display: none`, as in `a-gents::part(tools) { display: none; }`. The small gents name isn't one of the pieces: it stays, in its own lettering and your text colour, with a star beside it, and links here.
 
-Two things are attributes: `weeks="26"` limits how far back the heat map goes, and `week-start="sunday"` starts weeks on Sunday.
+Three things are attributes: `tokens="off"` hides the token count beside the dollars, `weeks="26"` limits how far back the heat map goes, and `week-start="sunday"` starts weeks on Sunday.
 
 ```css
 /* Green squares like GitHub's, a serif number and a card around it */
