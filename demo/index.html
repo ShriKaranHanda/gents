@@ -29,7 +29,8 @@
   const send = () => {
     const now = Date.now(), n = +slider.value
     const agents = Array.from({ length: n }, (_, i) => ({ tool: i < Math.ceil(n * .6) ? 'claude' : 'codex', helper: i > 1 && i < n * .6, pace: Math.round(10 ** (4 + ((i * 7) % 5) / 2)) }))
-    widget.update({ v: 4, now, at: now, last: { n: 3, at: now - 18e6 }, today, agents, days })
+    const cost = Object.fromEntries(Object.entries(days).map(([d, t]) => [d, { claude: t.claude * 45e-8, codex: t.codex * 9e-7 }]))
+    widget.update({ v: 5, now, at: now, last: { n: 3, at: now - 18e6 }, today, agents, days, cost })
   }
   slider.oninput = send
   setInterval(() => { if (+slider.value) days[today].claude += 3100000; send() }, 20_000)
