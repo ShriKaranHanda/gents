@@ -21,48 +21,67 @@ for (let i = 0; i < 300; i++) {
   if (random() > .22) days[day] = { claude: Math.round(burst), codex: Math.round(burst * random()) }
 }
 days[today] = { claude: 124000000, codex: 36000000 }
+const PRICE = { claude: 1e-6, codex: 9e-7 } // dollars a token
+const worth = Object.values(days).reduce((sum, t) => sum + t.claude * PRICE.claude + t.codex * PRICE.codex, 0)
+for (const t of Object.values(days)) for (const tool in t) t[tool] = Math.round(t[tool] * 495e3 / worth)
 const worker = (tool, i) => ({ tool, pace: Math.round(10 ** (4 + ((i * 7) % 5) / 2)) })
 const crowd = n => Array.from({ length: n }, (_, i) => worker(i < n * .6 ? 'claude' : 'codex', i))
 const show = (widget, agents) => {
   const now = Date.now()
-  const cost = Object.fromEntries(Object.entries(days).map(([d, t]) => [d, { claude: t.claude * 45e-8, codex: t.codex * 9e-7 }]))
+  const cost = Object.fromEntries(Object.entries(days).map(([d, t]) => [d, { claude: t.claude * PRICE.claude, codex: t.codex * PRICE.codex }]))
   widget.update({ v: 5, now, at: now, last: { n: 3, at: now - 18e6 }, today, agents, days, cost })
 }
 
-// The first widget lives: agents start and finish every few seconds, and the total climbs as they work.
+// The first widget lives. It opens with 17 agents and climbs to 20+, then they come and go. Together they
+// take the total from $495,000 to $500,000 in about 45 seconds, and on from there. The widget
+// spreads each report over 45 seconds, so the first one holds that much, and the count runs at full pace at once.
+const FEWEST = 19, MOST = 25, EACH = 5000 / 45 / 20 // dollars an agent gets through in a second
 customElements.whenDefined('a-gents').then(() => {
   const [first, ...rest] = document.querySelectorAll('a-gents')
   rest.forEach((widget, i) => show(widget, crowd([3, 4, 2][i])))
-  const most = innerWidth < 700 ? 5 : 8 // what fits on one line
-  let agents = crowd(5), made = 5
+  let agents = crowd(17), made = agents.length, climbing = true, last = Date.now() - 45e3
   show(first, agents)
   const work = () => {
+    const now = Date.now(), seconds = Math.min(45, (now - last) / 1000)
+    last = now
     if (!document.hidden) {
-      const more = agents.length < 3 || (agents.length < most && Math.random() < .5)
+      for (const { tool } of agents) days[today][tool] += Math.round(EACH / PRICE[tool] * seconds * (.8 + Math.random() * .4))
+      if (agents.length > 21) climbing = false
+      const more = climbing || agents.length <= FEWEST || (agents.length < MOST && Math.random() < .55)
       if (more) agents = [...agents, worker(Math.random() < .6 ? 'claude' : 'codex', made++)]
       else {
         const gone = Math.floor(Math.random() * agents.length)
         agents = agents.filter((_, i) => i !== gone)
       }
-      for (const { tool } of agents) days[today][tool] += Math.round(3e6 + Math.random() * 4e6)
       show(first, agents)
     }
-    setTimeout(work, 3500 + Math.random() * 4000)
+    setTimeout(work, climbing ? 1700 : 2000 + Math.random() * 2500)
   }
-  setTimeout(work, 1500)
+  setTimeout(work, 1000)
 })
 
 // ---- The dragon ----
 // The pictures stay unless WebGL works. Then one canvas draws the dragon behind the card, and a
 // second copies the part of it that comes round in front.
 const still = matchMedia('(prefers-reduced-motion: reduce)')
-const W = 1000, H = 1080, R = 37, FRONT = [700, 620] // in the picture's own pixels
+// The card is taller where its lines wrap, so the dragon's lower half drops to stay just under it.
+const W = 1000, R = 37, CARD = 933 // in the picture's own pixels; CARD is where the card's bottom edge was drawn
+const stage = document.querySelector('.stage'), card = stage.querySelector('.card')
+let drop = 0
+const lower = y => y + drop * Math.min(1, Math.max(0, (y - 350) / (CARD - 350)))
+const fit = () => {
+  const k = stage.clientWidth / W, top = stage.querySelector('.dragon').offsetTop
+  drop = Math.max(0, (card.offsetTop + card.offsetHeight - top) / k - CARD)
+  stage.style.setProperty('--drop', drop.toFixed(1))
+  stage.style.marginBottom = `${drop * k}px`
+}
+new ResizeObserver(fit).observe(card)
 const route = document.createElementNS('http://www.w3.org/2000/svg', 'path')
 route.setAttribute('d', 'M1300 500C1150 560 960 650 895 760C840 860 800 960 620 1000C440 1040 210 1040 190 890C170 740 330 690 520 590C740 480 880 420 850 300C825 200 740 185 660 185C580 185 520 210 440 235')
 
 async function wake() {
   const { createDragons } = await import('./dragon/dragon.js')
-  const [behind, before] = document.querySelectorAll('img.dragon'), stage = behind.parentNode
+  const [behind, before] = document.querySelectorAll('img.dragon')
   const back = Object.assign(document.createElement('canvas'), { className: 'dragon' })
   const front = Object.assign(document.createElement('canvas'), { className: 'dragon front' })
   back.style.visibility = front.style.visibility = 'hidden'
@@ -76,16 +95,18 @@ async function wake() {
   let time = 40
   const dragons = await createDragons(back, () => {
     const k = back.clientWidth / W
-    return [{ path: u => { const [x, y] = at(u); return { x: x * k, y: y * k, z: 0 } }, head: long - 3 * R + 12 * Math.sin((time - 40) * .35), tiny: 3, r: R * k, time, gold: [1.7, 1.5, .8], bold: 1.15 }]
+    return [{ path: u => { const [x, y] = at(u); return { x: x * k, y: lower(y) * k, z: 0 } }, head: long - 3 * R + 12 * Math.sin((time - 40) * .35), tiny: 3, r: R * k, time, gold: [1.7, 1.5, .8], bold: 1.15 }]
   })
   if (!dragons) { back.remove(); front.remove(); return }
   const pen = front.getContext('2d')
   const draw = () => {
     dragons.render()
     if (front.width !== back.width || front.height !== back.height) { front.width = back.width; front.height = back.height }
-    const k = back.width / W, x = Math.round(FRONT[0] * k), y = Math.round(FRONT[1] * k), w = back.width - x, h = back.height - y
     pen.clearRect(0, 0, front.width, front.height)
-    pen.drawImage(back, x, y, w, h, x, y, w, h)
+    const k = back.width / W, split = Math.round(lower(850) * k)
+    const copy = (left, y, end) => { const x = Math.round(left * k), w = back.width - x, h = end - y; pen.drawImage(back, x, y, w, h, x, y, w, h) }
+    copy(700, Math.round(lower(600) * k), split) // the tuft
+    copy(560, split, back.height) // and the tail, from before it reaches the card
   }
   draw()
   back.style.visibility = front.style.visibility = ''

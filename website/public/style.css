@@ -41,10 +41,10 @@ h1 { font-size: clamp(min(42px, 10.8vw), 4.4vw, 78px); }
 
 /* The dragon passes behind the card, then its tail comes round in front. page.js brings it to life. */
 .stage { flex: 1.25 1 560px; max-width: 780px; aspect-ratio: 10 / 9; position: relative; left: 2.5%; }
-.dragon { position: absolute; z-index: 1; left: 0; top: -7.8%; width: 100%; height: auto; aspect-ratio: 1000 / 1080; filter: drop-shadow(12px 20px 14px rgb(5 7 90 / .45)); pointer-events: none; }
+.dragon { position: absolute; z-index: 1; left: 0; top: -7.8%; width: 100%; height: auto; aspect-ratio: 1000 / calc(1080 + var(--drop, 0)); filter: drop-shadow(12px 20px 14px rgb(5 7 90 / .45)); pointer-events: none; }
 .front { z-index: 3; filter: drop-shadow(8px 14px 8px rgb(5 7 60 / .4)); }
 .card { position: absolute; z-index: 2; left: 9%; top: 27%; width: 76%; container-type: inline-size; }
-.card a-gents { --accent: var(--blue); --level-1: #abaee6; --level-2: #7a7ee0; --level-3: #464bdc; --soft: #5b5e7c; --empty: #e1e2e8; --cell: 2.95cqw; --gap: .78cqw; display: block; padding: 7.2cqw 7.2cqw 6.2cqw; border-radius: 6.2cqw; background: #fcfcfe; color: var(--ink); font-size: max(3.2cqw, 13px); box-shadow: 0 30px 60px rgb(4 6 80 / .38); }
+.card a-gents { --accent: var(--blue); --level-1: #abaee6; --level-2: #7a7ee0; --level-3: #464bdc; --soft: #5b5e7c; --empty: #e1e2e8; --cell: 2.95cqw; --gap: .78cqw; display: block; padding: 6cqw 7.2cqw 5.2cqw; border-radius: 6.2cqw; background: #fcfcfe; color: var(--ink); font-size: max(3.2cqw, 13px); box-shadow: 0 30px 60px rgb(4 6 80 / .38); }
 .card a-gents h2 { font-size: 15cqw; letter-spacing: -.045em; line-height: 1.12; }
 
 /* ---- The paper ---- */
@@ -82,6 +82,7 @@ dd { max-width: 40em; }
 footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 28px; color: var(--pale); }
 
 @media (max-width: 1045px) {
+  main { padding-bottom: 88px; }
   .poster { grid-column: 1 / -1; }
   .close img { transform: none; margin-left: calc(100% - 1060px); }
 }
