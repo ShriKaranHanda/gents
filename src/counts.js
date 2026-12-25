@@ -21,6 +21,20 @@ export async function countTokens({ since, env = process.env } = {}) {
   return fromReport(JSON.parse(stdout))
 }
 
+/** OpenAI's price list, from the same place ccusage gets it: { model: [input, output, cacheWrite, cacheRead] } in dollars per million tokens. */
+export async function codexPrices() {
+  const res = await fetch('https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json')
+  if (!res.ok) throw new Error(`The price list answered ${res.status}.`)
+  return pricesFrom(await res.json())
+}
+
+export function pricesFrom(list) {
+  const of = (m, k) => Math.round((m[k] ?? m.input_cost_per_token) * 1e10) / 1e4
+  return Object.fromEntries(Object.entries(list)
+    .filter(([name, m]) => m.litellm_provider === 'openai' && !name.includes('/') && m.input_cost_per_token && m.output_cost_per_token)
+    .map(([name, m]) => [name, ['input_cost_per_token', 'output_cost_per_token', 'cache_creation_input_token_cost', 'cache_read_input_token_cost'].map(k => of(m, k))]))
+}
+
 /** Models nobody had a price for the last time we counted. */
 export const unpriced = new Set()
 

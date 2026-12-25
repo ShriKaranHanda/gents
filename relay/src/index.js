@@ -1,7 +1,7 @@
 // Listens to your agents, keeps the numbers, and pushes them to everyone looking.
 import { DurableObject } from 'cloudflare:workers'
 import { card } from './card.js'
-import { add, clean, combine, larger, sum } from './days.js'
+import { add, clean, cleanPrices, combine, larger, price, sum } from './days.js'
 import { cloudKey } from './key.js'
 import { follow, pace, read } from './events.js'
 
@@ -23,7 +23,7 @@ export default {
 
     // Writing, or reading more than the public may, takes the key.
     const [, source, what] = pathname.match(/^\/from\/([a-z0-9-]{1,40})(?:\/(v1\/logs|history))?$/) ?? []
-    if (source || pathname === '/sources' || pathname === '/delay') {
+    if (source || pathname === '/sources' || pathname === '/delay' || pathname === '/prices') {
       const given = req.headers.get('authorization') ?? ''
       const owner = env.KEY && await same(given, `Bearer ${env.KEY}`)
       // Cloud agents get a lesser key, made from yours. All it can do is report as "cloud".
@@ -35,6 +35,7 @@ export default {
       let body
       try { body = await req.json() } catch { return new Response('JSON only', { status: 400 }) }
       if (pathname === '/delay') await site.delay(body.minutes)
+      else if (pathname === '/prices') await site.prices(cleanPrices(body.prices))
       else if (what === 'history') await site.history(source, clean(body.days), body.zone)
       else if (what) {
         const events = read(body)
@@ -89,7 +90,8 @@ export class Site extends DurableObject {
         if (this.sql('SELECT 1 FROM seen WHERE id = ?', e.id).length) continue // sent twice
         this.sql('INSERT INTO seen VALUES (?, ?)', e.id, now)
         const day = this.day(e.at)
-        this.tokens(source, day, e.tool, n => add(n, e.tokens))
+        const use = e.tokens.length > 4 ? e.tokens : this.priced(e)
+        this.tokens(source, day, e.tool, n => add(n, use))
         changed.add(day)
       }
       const id = `${source}/${e.agent}`
@@ -103,6 +105,18 @@ export class Site extends DurableObject {
       this.sql('DELETE FROM agents WHERE until < ?', now - 3_600_000)
     }
     await this.tell([...changed])
+  }
+
+  prices(prices) { if (Object.keys(prices).length) this.set('prices', prices) }
+
+  /** Codex doesn't say what a reply cost, so work it out. A model too new to have a price costs what this tool's tokens usually do. */
+  priced({ tool, tokens, model, fast }) {
+    let cost = price(tokens, model, fast, this.get('prices'))
+    if (cost == null) {
+      const known = this.sql('SELECT n FROM days WHERE tool = ?', tool).map(r => JSON.parse(r.n)).filter(n => n[4])
+      if (known.length) cost = Math.round(sum(tokens) * known.reduce((s, n) => s + n[4], 0) / known.reduce((s, n) => s + sum(n), 0))
+    }
+    return cost == null ? tokens : [...tokens, cost]
   }
 
   async history(source, days, zone) {

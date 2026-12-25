@@ -6,7 +6,7 @@ const value = v => v && Object.values(v)[0]
 const int = n => Math.min(1e8, Math.max(0, Math.trunc(Number(n)) || 0)) // no single reply is bigger
 const micros = usd => Math.min(1e10, Math.max(0, Math.round(Number(usd) * 1e6) || 0))
 
-/** One OTLP/JSON request to [{ tool, agent, helper, at, kind, call?, id?, tokens? }] */
+/** One OTLP/JSON request to [{ tool, agent, helper, at, kind, call?, id?, tokens?, model?, fast? }] */
 export function read(body) {
   const out = []
   for (const r of body.resourceLogs ?? []) for (const s of r.scopeLogs ?? []) for (const record of s.logRecords ?? []) {
@@ -40,15 +40,15 @@ function codex(a) {
     case 'codex.tool_decision': return { ...base, kind: /denied|abort|reject/i.test(a.decision) ? 'said' : 'call', call: a.call_id }
     case 'codex.tool_result': return { ...base, kind: 'result', call: a.call_id }
     case 'codex.api_request': return a['error.message'] ? { ...base, kind: 'said' } : null // it tries again within seconds, or gives up
-    // Codex gives its tokens reply by reply, and what they cost once at the end.
-    case 'codex.turn_cost': return { ...base, kind: 'end', id: `${a['conversation.id']}:${a['turn.id'] ?? a['event.timestamp']}:cost`, tokens: [0, 0, 0, 0, micros(a['usage.estimated_usd'])] }
+    case 'codex.turn_cost': return { ...base, kind: 'end' }
     case 'codex.sse_event': {
       // A subagent is a conversation of its own, and its first sign of life is a reply beginning.
       if (a['event.kind'] === 'response.created') return { ...base, kind: 'reply' }
       if (a['event.kind'] !== 'response.completed' || a.input_token_count == null) return null
       // Codex counts cached tokens inside input. We keep the four apart.
       const [all, output, written, cached] = [a.input_token_count, a.output_token_count, a.cache_write_token_count, a.cached_token_count].map(int)
-      return { ...base, kind: 'said', id: `${a['conversation.id']}:${a['event.timestamp']}`, tokens: [Math.max(0, all - cached - written), output, written, cached] }
+      return { ...base, kind: 'said', id: `${a['conversation.id']}:${a['event.timestamp']}`, tokens: [Math.max(0, all - cached - written), output, written, cached],
+        model: String(a.model ?? '').slice(0, 60), fast: /^(fast|priority)$/i.test(a.service_tier) } // it doesn't say what it cost
     }
   }
   return null

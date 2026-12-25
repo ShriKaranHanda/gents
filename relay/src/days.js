@@ -24,7 +24,7 @@ export function clean(days) {
  *  and anything already reported live isn't counted again. At the same size, its prices are newer. */
 export function larger(now, upload) {
   const [best, other] = !now || sum(upload) >= sum(now) ? [upload, now] : [now, upload]
-  const cost = best[4] ?? other?.[4]
+  const cost = best === upload ? best[4] ?? other?.[4] : Math.max(best[4] ?? 0, other[4] ?? 0) || undefined
   return cost == null ? best : [...best.slice(0, 4), cost]
 }
 
@@ -40,4 +40,16 @@ export function combine(rows) {
   return { days, cost: Object.fromEntries(Object.entries(micros).map(([d, tools]) => [d, dollars(tools)])) }
 }
 
-export const add = (now, use) => (now ? [0, 1, 2, 3, 4].map(i => (now[i] ?? 0) + (use[i] ?? 0)) : use)
+export const add = (now, use) => (now ? [0, 1, 2, 3, ...((now[4] ?? use[4]) == null ? [] : [4])].map(i => (now[i] ?? 0) + (use[i] ?? 0)) : use)
+
+/** Keep only model names and four plausible prices, in dollars per million tokens. */
+export function cleanPrices(prices) {
+  return Object.fromEntries(Object.entries(prices ?? {}).slice(0, 500).filter(([model, p]) =>
+    /^[\w.-]{1,60}$/.test(model) && Array.isArray(p) && p.length === 4 && p.every(x => Number.isFinite(x) && x >= 0 && x < 1e4)))
+}
+
+/** What one Codex reply would cost, in millionths of a dollar. Fast mode costs double. */
+export function price(tokens, model, fast, prices) {
+  if (!Object.hasOwn(prices ?? {}, model)) return undefined
+  return Math.round(tokens.reduce((s, n, i) => s + n * prices[model][i], 0) * (fast ? 2 : 1))
+}

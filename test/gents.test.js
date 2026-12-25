@@ -3,11 +3,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { card } from '../relay/src/card.js'
-import { add, clean, combine, larger, sum } from '../relay/src/days.js'
+import { add, clean, cleanPrices, combine, larger, price, sum } from '../relay/src/days.js'
 import { follow, read } from '../relay/src/events.js'
 import { connect, disconnect } from '../src/connect.js'
 import { cloudKey } from '../relay/src/key.js'
-import { countTokens, fromReport } from '../src/counts.js'
+import { countTokens, fromReport, pricesFrom } from '../src/counts.js'
 import { brand, crowd, heat, money, short, totals } from '../widget/heat.js'
 import { fakeHome, SECRET } from './fixture.js'
 
@@ -71,7 +71,7 @@ test('nothing but ids, times and counts is read from telemetry', () => {
   }
   const all = raw.flatMap(read)
   assert.ok(all.length && !JSON.stringify(all).includes(SECRET))
-  const allowed = ['at', 'tool', 'agent', 'helper', 'kind', 'call', 'id', 'tokens']
+  const allowed = ['at', 'tool', 'agent', 'helper', 'kind', 'call', 'id', 'tokens', 'model', 'fast']
   assert.ok(all.every(e => Object.keys(e).every(k => allowed.includes(k))))
   assert.deepEqual(read({}), [])
 })
@@ -82,16 +82,23 @@ test('a history upload keeps only dates, tool names and whole numbers', () => {
 
 test('history never shrinks a day, and live tokens are added on top', () => {
   assert.deepEqual(larger([5, 0, 0, 0], [3, 0, 0, 0]), [5, 0, 0, 0])
-  assert.deepEqual(add(larger(undefined, [3, 0, 0, 0]), [1, 1, 1, 1]), [4, 1, 1, 1, 0])
+  assert.deepEqual(add(larger(undefined, [3, 0, 0, 0]), [1, 1, 1, 1]), [4, 1, 1, 1])
   const row = n => ({ day: '2026-12-24', tool: 'claude', n: JSON.stringify(n) })
   assert.deepEqual(combine([row([1, 2, 3, 4]), row([1, 1, 1, 1])]).days, { '2026-12-24': { claude: 14 } }, 'the public sees totals, not the split')
 })
 
-test('dollars: both tools say what they cost, and a newer history corrects it', () => {
+test('dollars: Claude says what it cost, Codex is worked out, and a newer history corrects it', () => {
   const log = a => read({ resourceLogs: [{ scopeLogs: [{ logRecords: [{ attributes: Object.entries({ 'event.timestamp': '2026-12-24T14:57:48.000Z', ...a }).map(([key, stringValue]) => ({ key, value: { stringValue } })) }] }] }] })[0]
   const claude = log({ 'session.id': 's', 'event.name': 'api_request', input_tokens: '1', cost_usd: '0.0421' })
-  const codex = log({ 'conversation.id': 'c', 'event.name': 'codex.turn_cost', 'turn.id': 't', 'usage.estimated_usd': '1.25' })
-  assert.deepEqual([claude.tokens, codex.tokens], [[1, 0, 0, 0, 42_100], [0, 0, 0, 0, 1_250_000]])
+  assert.deepEqual(claude.tokens, [1, 0, 0, 0, 42_100])
+  const codex = log({ 'conversation.id': 'c', 'event.name': 'codex.sse_event', 'event.kind': 'response.completed', input_token_count: '1000', cached_token_count: '900', output_token_count: '10', model: 'gpt-x', service_tier: 'priority' })
+  const list = cleanPrices(pricesFrom({ 'gpt-x': { litellm_provider: 'openai', input_cost_per_token: 8e-6, output_cost_per_token: 4e-5, cache_read_input_token_cost: 4e-7 }, 'azure/gpt-x': { litellm_provider: 'azure', input_cost_per_token: 1 } }))
+  assert.deepEqual(list, { 'gpt-x': [8, 40, 8, .4] })
+  assert.equal(price(codex.tokens, codex.model, codex.fast, list), 2 * (100 * 8 + 10 * 40 + 900 * .4))
+  assert.equal(price(codex.tokens, 'constructor', false, list), undefined)
+  assert.deepEqual(cleanPrices({ 'a b': [1, 1, 1, 1], ok: [1, 1, 1], bad: [1, 1, 1, -1] }), {})
+  assert.deepEqual(larger([48, 0, 0, 0, 0], [46, 0, 0, 0, 56]), [48, 0, 0, 0, 56], 'a day already counted live still takes its price')
+  assert.deepEqual(add([1, 0, 0, 0], [1, 0, 0, 0]), [2, 0, 0, 0])
   assert.deepEqual(add([5, 0, 0, 0, 7], [1, 1, 1, 1, 1]), [6, 1, 1, 1, 8])
   assert.deepEqual(larger([5, 0, 0, 0], [5, 0, 0, 0, 9]), [5, 0, 0, 0, 9], 'days from before dollars get theirs')
   assert.deepEqual(larger([5, 0, 0, 0, 9], [5, 0, 0, 0]), [5, 0, 0, 0, 9], 'a history without prices takes none away')

@@ -99,7 +99,7 @@ The words are in English and can't be changed yet. The GitHub README image takes
 
 ## What gets sent, and what's public
 
-Claude Code and Codex send their telemetry straight to your relay, not to us. It includes token counts, times, session ids, model and tool names, and your account email. It doesn't include prompts, replies, code or commands, unless you turned those on yourself. [The relay](relay/src/events.js) reads the counts, times and ids and drops the rest.
+Claude Code and Codex send their telemetry straight to your relay, not to us. It includes token counts, times, session ids, model and tool names, and your account email. It doesn't include prompts, replies, code or commands, unless you turned those on yourself. [The relay](relay/src/events.js) reads the counts, costs, times, ids and Codex's model names and drops the rest.
 
 Your page and `/state` are public. Anyone can see each day's total per tool, and how many agents are working at this moment, which also shows roughly when you're at work. To blur that, run `npm run setup -- delay 60`, and everything public runs an hour behind.
 
@@ -118,7 +118,7 @@ Public reads are limited per visitor and cached for a few seconds. A determined 
 
 ## How it counts
 
-- **Dollars** are what the API would have charged for each model's tokens, not what you paid on a plan. History is priced by ccusage at today's prices, with fast mode at its higher price. Live numbers use the estimates Claude Code and Codex report themselves.
+- **Dollars** are what the API would have charged for each model's tokens, not what you paid on a plan. History is priced by ccusage at today's prices, with fast mode at its higher price. Live numbers use Claude Code's own estimates, and OpenAI's price list for Codex.
 - **Tokens** are input, output, cache writes and cache reads. Agents re-read their context on every step, so most of any total is cache reads.
 - **History** comes from the logs on your computer, counted once by [ccusage](https://github.com/ccusage/ccusage). That covers the 20 tools it reads, Gemini, Antigravity, Grok and Copilot among them. Live reporting covers Claude Code and Codex.
 - **Working** is worked out from what an agent did last. It stops about 20 seconds after its final answer, or after a request fails. A long command keeps it going for up to 30 minutes.

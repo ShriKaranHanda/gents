@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { claudeEnv, connect, disconnect, files } from './connect.js'
 import { cloudKey } from '../relay/src/key.js'
-import { countTokens, unpriced } from './counts.js'
+import { codexPrices, countTokens, unpriced } from './counts.js'
 
 // The exact version in package-lock.json, not whatever is newest today.
 const bin = join(dirname(createRequire(import.meta.url).resolve('wrangler/package.json')), 'bin/wrangler.js')
@@ -111,6 +111,7 @@ It starts no background program. "npm run setup -- undo" reverses step 3.`)
   for (let i = 0; i < 10 && !(res = await send()).ok; i++) await new Promise(r => setTimeout(r, 3000)) // a new address takes a moment
   if (!res.ok) throw new Error(`The relay is up at ${c.url}, but it answered ${res.status}. Run this again in a minute.`)
 
+  try { await ask('/prices', { method: 'POST', body: JSON.stringify({ prices: await codexPrices() }) }) } catch (e) { console.log(`     Couldn't update the prices for live Codex tokens: ${e.message}`) }
   if (unpriced.size) console.log(`     No price known yet for ${[...unpriced].join(', ')}. Run this again in a few days to add it.`)
 
   console.log('3/3  Connecting your tools')
