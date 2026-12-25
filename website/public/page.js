@@ -40,12 +40,16 @@ customElements.whenDefined('a-gents').then(() => {
   const [first, ...rest] = document.querySelectorAll('a-gents')
   rest.forEach((widget, i) => show(widget, crowd([3, 4, 2][i])))
   let agents = crowd(17), made = agents.length, climbing = true, last = Date.now() - 45e3
-  show(first, agents)
-  const work = () => {
+  const spend = () => {
     const now = Date.now(), seconds = Math.min(45, (now - last) / 1000)
     last = now
+    for (const { tool } of agents) days[today][tool] += Math.round(EACH / PRICE[tool] * seconds * (.8 + Math.random() * .4))
+    show(first, agents)
+  }
+  show(first, agents)
+  spend() // so the dollars move from the first moment
+  const work = () => {
     if (!document.hidden) {
-      for (const { tool } of agents) days[today][tool] += Math.round(EACH / PRICE[tool] * seconds * (.8 + Math.random() * .4))
       if (agents.length > 21) climbing = false
       const more = climbing || agents.length <= FEWEST || (agents.length < MOST && Math.random() < .55)
       if (more) agents = [...agents, worker(Math.random() < .6 ? 'claude' : 'codex', made++)]
@@ -53,7 +57,7 @@ customElements.whenDefined('a-gents').then(() => {
         const gone = Math.floor(Math.random() * agents.length)
         agents = agents.filter((_, i) => i !== gone)
       }
-      show(first, agents)
+      spend()
     }
     setTimeout(work, climbing ? 1700 : 2000 + Math.random() * 2500)
   }
