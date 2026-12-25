@@ -1,6 +1,6 @@
 # gents
 
-> A live widget for someone's website that shows how much AI they use: agents working right now, every token, and a heat map of their days, from Claude Code and Codex.
+> A live widget for someone's website that shows how much AI they use: agents working right now, what their tokens would cost at API prices, and a heat map of their days, from Claude Code and Codex.
 
 - [Setup steps](https://{{site}}/setup.md): everything an agent needs to set gents up for a person and add it to their site
 - [Source and README](https://github.com/ShriKaranHanda/gents): how it counts, what's public, and every styling option

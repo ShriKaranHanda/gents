@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>gents</title>
-<meta name="description" content="A live widget for your website that shows your working agents, every token you've used and a heat map of your days, from Claude Code and Codex.">
+<meta name="description" content="A live widget for your website that shows your working agents, what your tokens would cost at API prices and a heat map of your days, from Claude Code and Codex.">
 <meta property="og:title" content="gents: your AI use, live on your website">
 <meta property="og:image" content="https://{{site}}/images/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -26,7 +26,7 @@
   <main>
     <div class="pitch">
       <h1>Your AI use, live<br> on your website</h1>
-      <p class="lead">Your working agents, every token, and a heat map of your days, from Claude Code and Codex.</p>
+      <p class="lead">Your working agents, what your tokens would cost at API prices, and a heat map of your days.</p>
       <button type="button" class="say"><span>Read https://{{site}} and add gents to my site.</span><svg viewBox="0 0 20 20" aria-hidden="true"><path class="sheets" d="M9.500 7h5A2.500 2.500 0 0 1 17 9.500v5a2.500 2.500 0 0 1-2.500 2.500h-5A2.500 2.500 0 0 1 7 14.500v-5A2.500 2.500 0 0 1 9.500 7ZM4.500 13A1.500 1.500 0 0 1 3 11.500V5a2 2 0 0 1 2-2h6.500A1.500 1.500 0 0 1 13 4.500"/><path class="tick" d="m4 10.500 4 4 8-9"/></svg></button>
       <p class="hint" aria-live="polite">Paste it into Claude Code or Codex, on your own computer.</p>
     </div>
@@ -42,7 +42,7 @@
   <h2>What happens when you paste it</h2>
   <ol>
     <li><h3>It puts up a relay</h3><p>A small Worker on your own Cloudflare account. The free plan is enough. You sign in once, in your browser.</p></li>
-    <li><h3>It sends your history</h3><p>Dates, tool names and token counts, read from the logs already on your computer.</p></li>
+    <li><h3>It sends your history</h3><p>Dates, tool names, token counts and what they would cost, worked out from the logs already on your computer.</p></li>
     <li><h3>It connects your tools</h3><p>Claude Code and Codex report their own usage from then on. Nothing runs in the background.</p></li>
     <li><h3>It adds the widget</h3><p>Two files and one line on your site, matched to your colours and type.</p></li>
   </ol>
@@ -63,9 +63,9 @@
 <section class="privacy">
   <h2>What it sends, and who sees it</h2>
   <dl>
-    <div><dt>Your relay gets</dt><dd>Token counts, times, session ids, model and tool names, and your account email. It keeps the counts, times and ids, and drops the rest.</dd></div>
+    <div><dt>Your relay gets</dt><dd>Token counts, cost estimates, times, session ids, model and tool names, and your account email. It keeps the counts, costs, times and ids, and drops the rest.</dd></div>
     <div><dt>It never asks for</dt><dd>Prompts, replies, code or commands. Claude Code and Codex leave those out unless you turned them on yourself.</dd></div>
-    <div><dt>Visitors see</dt><dd>Each day’s total per tool, and how many agents are working now. That also shows roughly when you’re at work, so you can put it on a delay.</dd></div>
+    <div><dt>Visitors see</dt><dd>Each day’s total per tool, in tokens and dollars, and how many agents are working now. That also shows roughly when you’re at work, so you can put it on a delay.</dd></div>
   </dl>
 </section>
 

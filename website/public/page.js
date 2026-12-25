@@ -23,7 +23,11 @@ for (let i = 0; i < 300; i++) {
 days[today] = { claude: 124000000, codex: 36000000 }
 const worker = (tool, i) => ({ tool, pace: Math.round(10 ** (4 + ((i * 7) % 5) / 2)) })
 const crowd = n => Array.from({ length: n }, (_, i) => worker(i < n * .6 ? 'claude' : 'codex', i))
-const show = (widget, agents) => { const now = Date.now(); widget.update({ v: 4, now, at: now, last: { n: 3, at: now - 18e6 }, today, agents, days }) }
+const show = (widget, agents) => {
+  const now = Date.now()
+  const cost = Object.fromEntries(Object.entries(days).map(([d, t]) => [d, { claude: t.claude * 45e-8, codex: t.codex * 9e-7 }]))
+  widget.update({ v: 5, now, at: now, last: { n: 3, at: now - 18e6 }, today, agents, days, cost })
+}
 
 // The first widget lives: agents start and finish every few seconds, and the total climbs as they work.
 customElements.whenDefined('a-gents').then(() => {
@@ -40,7 +44,7 @@ customElements.whenDefined('a-gents').then(() => {
         const gone = Math.floor(Math.random() * agents.length)
         agents = agents.filter((_, i) => i !== gone)
       }
-      for (const { tool } of agents) days[today][tool] += Math.round(4e5 + Math.random() * 6e5)
+      for (const { tool } of agents) days[today][tool] += Math.round(3e6 + Math.random() * 4e6)
       show(first, agents)
     }
     setTimeout(work, 3500 + Math.random() * 4000)
