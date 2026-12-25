@@ -76,10 +76,10 @@ const html = `<style>${css}</style>
 
 class Gents extends HTMLElement {
   #state; #shows; #skew = 0; #sums; #used; #worth; #map; #tool; #picked = null; #weeks; #fitted; #lost = 0
-  #shown = 0; #from = 0; #to = 0; #began = 0; #stops = []
+  #shown = {}; #from = {}; #to = null; #began = 0; #stops = []
 
   static observedAttributes = ['weeks', 'week-start', 'show', 'cost']
-  attributeChangedCallback() { this.#to = 0; if (this.#state) this.#render() }
+  attributeChangedCallback() { this.#to = null; if (this.#state) this.#render() }
 
   connectedCallback() {
     const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' })
@@ -138,12 +138,14 @@ class Gents extends HTMLElement {
     this.#render()
   }
 
-  // What the agents working now got through in the last 45 seconds, going by their pace and today's prices.
-  #lately() {
-    const { agents, today, days } = this.#state, sum = by => Object.values(by?.[today] ?? {}).reduce((a, b) => a + b, 0)
-    if (!this.#live() || !sum(days)) return 0
-    const tokens = agents.reduce((a, b) => a + b.pace, 0) * .75
-    return Math.min(1, tokens / sum(days)) * sum(this.#shows.days)
+  // About where each tool stood 45 seconds ago, going by its agents' pace and what its tokens cost today.
+  #earlier() {
+    const { agents, today, days } = this.#state, out = { ...this.#sums.tools }
+    if (this.#live()) for (const tool in days[today]) {
+      const used = agents.reduce((a, b) => a + (b.tool === tool ? b.pace : 0), 0) * .75
+      if (days[today][tool]) out[tool] -= Math.min(1, used / days[today][tool]) * (this.#shows.days[today]?.[tool] ?? 0)
+    }
+    return out
   }
 
   // What the relay last said, without any dollars if the page wants none.
@@ -159,9 +161,12 @@ class Gents extends HTMLElement {
     this.#sums = totals(this.#shows)
     // The count climbs between two numbers that were both really reported, never past the last one.
     // When the page opens, that's from about where it stood 45 seconds ago.
-    if (this.#sums.all !== this.#to) {
-      this.#from = this.#to && this.#live() ? this.#shown : this.#sums.all - this.#lately()
-      this.#to = this.#sums.all
+    // Each tool climbs by itself, and the big number is their sum, so they always add up.
+    const to = this.#sums.tools
+    if (JSON.stringify(to) !== JSON.stringify(this.#to)) {
+      const start = this.#to && this.#live() ? this.#shown : this.#earlier()
+      this.#from = Object.fromEntries(Object.entries(to).map(([tool, n]) => [tool, start[tool] ?? n]))
+      this.#to = to
       this.#shown = this.#from
       this.#began = performance.now()
     }
@@ -198,7 +203,7 @@ class Gents extends HTMLElement {
   // One headline for whatever you're looking at: everything, one tool, or one day.
   #headline() {
     const c = this.#map.cells[this.#picked], tool = this.#tool, state = this.#seen
-    this.total.textContent = full(c ? c.n : tool ? this.#sums.tools[tool] : this.#shown, this.#shows.dollars)
+    this.total.textContent = full(c ? c.n : tool ? this.#shown[tool] : this.#all(), this.#shows.dollars)
     if (!c && !tool) this.#fit()
     const one = by => Object.entries(by?.[c.day] ?? {}).reduce((a, [t, x]) => a + (!tool || t === tool ? x : 0), 0)
     const pick = (by, sums) => (c ? one(by) : tool ? sums.tools[tool] : sums.all) ?? 0
@@ -221,12 +226,20 @@ class Gents extends HTMLElement {
     if (h.scrollWidth > h.clientWidth) h.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(h).fontSize) * h.clientWidth / h.scrollWidth)}px`
   }
 
+  #all() { return Object.values(this.#shown).reduce((a, b) => a + b, 0) }
+
+  #amounts() {
+    for (const b of this.$('.tools').children) b.lastChild.textContent = this.#say(this.#shown[b.dataset.tool])
+  }
+
   #count() {
     const k = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : Math.min(1, (performance.now() - this.#began) / 45_000)
-    const n = this.#from + (this.#to - this.#from) * k
-    if (n === this.#shown || !this.#map) return
-    this.#shown = n
-    if (this.#picked == null && !this.#tool) this.#headline()
+    if (!this.#map) return
+    const was = this.#all()
+    this.#shown = Object.fromEntries(Object.entries(this.#to).map(([tool, n]) => [tool, k === 1 ? n : this.#from[tool] + (n - this.#from[tool]) * k]))
+    if (this.#all() === was) return
+    if (this.#picked == null) this.#headline()
+    this.#amounts()
   }
 
   #tools() {
@@ -241,13 +254,13 @@ class Gents extends HTMLElement {
         return b
       }))
     }
-    tools.forEach(([tool, n], i) => {
+    tools.forEach(([tool], i) => {
       const b = row.children[i]
       b.dataset.tool = tool
       b.setAttribute('aria-pressed', String(tool === this.#tool))
       b.firstChild.textContent = nameOf(tool)
-      b.lastChild.textContent = this.#say(n)
     })
+    this.#amounts()
     row.classList.toggle('picked', !!this.#tool)
   }
 
