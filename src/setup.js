@@ -102,16 +102,21 @@ It starts no background program. "npm run setup -- undo" reverses step 3.`)
 
   console.log('2/3  Sending your token history')
   const days = await countTokens()
-  const send = () => fetch(`${c.url}/from/${c.source}/history`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${c.key}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ days, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
-  }).catch(e => ({ status: e.message }))
-  let res
-  for (let i = 0; i < 10 && !(res = await send()).ok; i++) await new Promise(r => setTimeout(r, 3000)) // a new address takes a moment
+  // After a deploy, the address or the new version can take a few seconds to answer.
+  const send = async (path, body) => {
+    let res
+    for (let i = 0; i < 10 && !res?.ok; i++) {
+      if (i) await new Promise(r => setTimeout(r, 3000))
+      res = await fetch(c.url + path, { method: 'POST', headers: { authorization: `Bearer ${c.key}`, 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(e => ({ status: e.message }))
+    }
+    return res
+  }
+  // Prices first: only the new version takes them, so once they're in, the history meets it too.
+  const priced = await codexPrices().then(prices => send('/prices', { prices }), e => ({ status: e.message }))
+  if (!priced.ok) console.log(`     Couldn't update the prices for live Codex tokens (${priced.status}). Run this again later.`)
+  const res = await send(`/from/${c.source}/history`, { days, zone: Intl.DateTimeFormat().resolvedOptions().timeZone })
   if (!res.ok) throw new Error(`The relay is up at ${c.url}, but it answered ${res.status}. Run this again in a minute.`)
 
-  try { await ask('/prices', { method: 'POST', body: JSON.stringify({ prices: await codexPrices() }) }) } catch (e) { console.log(`     Couldn't update the prices for live Codex tokens: ${e.message}`) }
   if (unpriced.size) console.log(`     No price known yet for ${[...unpriced].join(', ')}. Run this again in a few days to add it.`)
 
   console.log('3/3  Connecting your tools')
