@@ -6,8 +6,9 @@ import { card } from '../relay/src/card.js'
 import { add, clean, combine, larger, sum } from '../relay/src/days.js'
 import { follow, read } from '../relay/src/events.js'
 import { connect, disconnect } from '../src/connect.js'
-import { countTokens } from '../src/counts.js'
-import { brand, crowd, heat, short, totals } from '../widget/heat.js'
+import { cloudKey } from '../relay/src/key.js'
+import { countTokens, fromReport } from '../src/counts.js'
+import { brand, crowd, heat, money, short, totals } from '../widget/heat.js'
 import { fakeHome, SECRET } from './fixture.js'
 
 const home = process.env.HOME = fakeHome()
@@ -22,7 +23,7 @@ for (const tool of ['claude', 'codex']) {
   test(`${tool}: tokens and working time come out of its real telemetry`, () => {
     const all = events(tool)
     const each = tool === 'claude' ? [11, 44, 22, 33] : [100, 20, 0, 400]
-    assert.deepEqual(all.filter(e => e.tokens).map(e => e.tokens), [each, each])
+    assert.deepEqual(all.filter(e => e.tokens && sum(e.tokens)).map(e => e.tokens.slice(0, 4)), [each, each])
     assert.equal(new Set(all.map(e => e.id).filter(Boolean)).size, 2)
     let a
     const result = all.findIndex(e => e.kind === 'result')
@@ -81,9 +82,29 @@ test('a history upload keeps only dates, tool names and whole numbers', () => {
 
 test('history never shrinks a day, and live tokens are added on top', () => {
   assert.deepEqual(larger([5, 0, 0, 0], [3, 0, 0, 0]), [5, 0, 0, 0])
-  assert.deepEqual(add(larger(undefined, [3, 0, 0, 0]), [1, 1, 1, 1]), [4, 1, 1, 1])
+  assert.deepEqual(add(larger(undefined, [3, 0, 0, 0]), [1, 1, 1, 1]), [4, 1, 1, 1, 0])
   const row = n => ({ day: '2026-12-24', tool: 'claude', n: JSON.stringify(n) })
-  assert.deepEqual(combine([row([1, 2, 3, 4]), row([1, 1, 1, 1])]), { '2026-12-24': { claude: 14 } }, 'the public sees totals, not the split')
+  assert.deepEqual(combine([row([1, 2, 3, 4]), row([1, 1, 1, 1])]).days, { '2026-12-24': { claude: 14 } }, 'the public sees totals, not the split')
+})
+
+test('dollars: both tools say what they cost, and a newer history corrects it', () => {
+  const log = a => read({ resourceLogs: [{ scopeLogs: [{ logRecords: [{ attributes: Object.entries({ 'event.timestamp': '2026-12-24T14:57:48.000Z', ...a }).map(([key, stringValue]) => ({ key, value: { stringValue } })) }] }] }] })[0]
+  const claude = log({ 'session.id': 's', 'event.name': 'api_request', input_tokens: '1', cost_usd: '0.0421' })
+  const codex = log({ 'conversation.id': 'c', 'event.name': 'codex.turn_cost', 'turn.id': 't', 'usage.estimated_usd': '1.25' })
+  assert.deepEqual([claude.tokens, codex.tokens], [[1, 0, 0, 0, 42_100], [0, 0, 0, 0, 1_250_000]])
+  assert.deepEqual(add([5, 0, 0, 0, 7], [1, 1, 1, 1, 1]), [6, 1, 1, 1, 8])
+  assert.deepEqual(larger([5, 0, 0, 0], [5, 0, 0, 0, 9]), [5, 0, 0, 0, 9], 'days from before dollars get theirs')
+  assert.deepEqual(larger([5, 0, 0, 0, 9], [5, 0, 0, 0]), [5, 0, 0, 0, 9], 'a history without prices takes none away')
+  assert.deepEqual(clean({ '2026-12-24': { claude: [1, 0, 0, 0, 5], codex: [1, 0, 0, 0, -5] } }), { '2026-12-24': { claude: [1, 0, 0, 0, 5], codex: [1, 0, 0, 0] } })
+  assert.deepEqual(combine([{ day: 'd', tool: 'claude', n: '[1,0,0,0,1500000]' }, { day: 'd', tool: 'claude', n: '[1,0,0,0]' }]).cost, { d: { claude: 1.5 } })
+  assert.deepEqual([money(0), money(12.345), money(9876.5)], ['$0.00', '$12.35', '$9,877'])
+  const report = missing => ({ daily: [{ period: 'd', agents: [{ agent: 'claude', inputTokens: 100, totalCost: .5, modelBreakdowns: [{ modelName: 'new', missingPricing: missing, inputTokens: 100, outputTokens: 0, cacheCreationTokens: 0, cacheReadTokens: 0 }] }] }] })
+  assert.deepEqual([fromReport(report(false)).d.claude, fromReport(report(true)).d.claude], [[100, 0, 0, 0, 500_000], [100, 0, 0, 0]])
+})
+
+test('the cloud key is not the main key', async () => {
+  assert.match(await cloudKey('k'), /^[0-9a-f]{64}$/)
+  assert.notEqual(await cloudKey('k'), await cloudKey('l'))
 })
 
 test('a response written to the log twice is counted once', async () => {
@@ -123,6 +144,7 @@ test('the heat map ends today, and its days add up to the total', () => {
   assert.equal(short(11_179_402_526), '11.2B')
   assert.equal(short(999_999_999), '1B')
   assert.match(card(state), /^<svg[\s\S]*1,026 tokens[\s\S]*<\/svg>$/)
+  assert.match(card({ ...state, cost: { '2026-12-24': { claude: 1234.5 } } }), />\$1,235<[\s\S]*1.03K tokens at API prices/)
   assert.ok(card(state).includes(brand.d))
   assert.match(card(state, '1318db'), /fill:#1318db/)
   assert.doesNotMatch(card(state, 'red}</style><script>'), /script/)

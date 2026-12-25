@@ -1,7 +1,10 @@
+import { sum } from './days.js'
+
 // Claude Code and Codex both have OpenTelemetry built in. This reads the few events we need
 // out of what they send and ignores the rest. Prompts and replies are never in it by default.
 const value = v => v && Object.values(v)[0]
 const int = n => Math.min(1e8, Math.max(0, Math.trunc(Number(n)) || 0)) // no single reply is bigger
+const micros = usd => Math.min(1e10, Math.max(0, Math.round(Number(usd) * 1e6) || 0))
 
 /** One OTLP/JSON request to [{ tool, agent, helper, at, kind, call?, id?, tokens? }] */
 export function read(body) {
@@ -25,7 +28,7 @@ function claude(a) {
     case 'api_error': // it gave up, or a person has to step in
     case 'assistant_response': return { ...base, kind: 'said' }
     case 'api_request': return { ...base, kind: 'said', id: a.request_id ?? `${a['session.id']}:${a['event.timestamp']}:${a['event.sequence']}`,
-      tokens: [a.input_tokens, a.output_tokens, a.cache_creation_tokens, a.cache_read_tokens].map(int) }
+      tokens: [...[a.input_tokens, a.output_tokens, a.cache_creation_tokens, a.cache_read_tokens].map(int), micros(a.cost_usd)] }
   }
   return null
 }
@@ -37,7 +40,8 @@ function codex(a) {
     case 'codex.tool_decision': return { ...base, kind: /denied|abort|reject/i.test(a.decision) ? 'said' : 'call', call: a.call_id }
     case 'codex.tool_result': return { ...base, kind: 'result', call: a.call_id }
     case 'codex.api_request': return a['error.message'] ? { ...base, kind: 'said' } : null // it tries again within seconds, or gives up
-    case 'codex.turn_cost': return { ...base, kind: 'end' }
+    // Codex gives its tokens reply by reply, and what they cost once at the end.
+    case 'codex.turn_cost': return { ...base, kind: 'end', id: `${a['conversation.id']}:${a['turn.id'] ?? a['event.timestamp']}:cost`, tokens: [0, 0, 0, 0, micros(a['usage.estimated_usd'])] }
     case 'codex.sse_event': {
       // A subagent is a conversation of its own, and its first sign of life is a reply beginning.
       if (a['event.kind'] === 'response.created') return { ...base, kind: 'reply' }
@@ -56,7 +60,7 @@ const PACE = 2 * MINUTE
 /** Follow one agent through an event. `until` is when we stop believing it's working. */
 export function follow(agent, e) {
   const a = agent ?? { tool: e.tool, helper: e.helper, last: 0, until: 0, open: [], uses: [] }
-  if (e.tokens) a.uses = [...a.uses.filter(([at]) => e.at - at < PACE), [e.at, e.tokens.reduce((x, y) => x + y, 0)]]
+  if (e.tokens) a.uses = [...a.uses.filter(([at]) => e.at - at < PACE), [e.at, sum(e.tokens)]]
   if (e.kind === 'call' && e.call) a.open = [...new Set([...a.open, e.call])]
   if (e.kind === 'result') a.open = a.open.filter(c => c !== e.call)
   if (e.kind === 'start' || e.kind === 'end') a.open = []

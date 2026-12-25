@@ -5,12 +5,12 @@
 A live widget for your website that shows how much AI you use.
 
 - **One dot for every agent working right now**, breathing faster the more tokens it gets through.
-- **Every token you've used**, climbing while you work.
+- **What your tokens would cost at API prices**, climbing while you work, with the token count beside it.
 - **A heat map of your days.** Move over it and the headline becomes that day. Tap a tool to see it alone.
 
 The numbers are self-reported: they come from your own tools, and nobody checks them. They show how much you use AI, not what you made with it, so please don't rank people by them.
 
-![The widget with made-up numbers: five dots for five working agents, a large token count and a heat map](art/widget.jpg)
+![The widget with made-up numbers: five dots for five working agents, what the tokens would cost and a heat map](art/widget.jpg)
 
 Nothing runs in the background. Claude Code and Codex can already report their own usage, so gents points them at a small relay on your Cloudflare account and adds up what they say.
 
@@ -45,7 +45,7 @@ If Cloudflare asks you to sign in, run `npx wrangler login` once, in this folder
 
 Sessions you start afterwards will show. Setup is safe to run again: it updates the relay and sends any history it's missing.
 
-- **Claude's cloud sessions:** setup also prints a few variables to add to your cloud environment at claude.ai/code. Anyone who can use that environment can read them, so only do this in one that's yours alone.
+- **Claude's cloud sessions:** run `npm run setup -- cloud`, and follow its two steps in your cloud environment's settings at claude.ai/code. For a project's threads, that's the environment picked in the project's settings. Anyone who can use the environment can use the key you add, but it can only add to your cloud numbers.
 - **Another computer:** run `GENTS_KEY=... npm run setup -- join https://gents.you.workers.dev`. The key is in `~/.gents/config.json` on the first.
 - **Undo:** `npm run setup -- undo`.
 
@@ -118,6 +118,7 @@ Public reads are limited per visitor and cached for a few seconds. A determined 
 
 ## How it counts
 
+- **Dollars** are what the API would have charged for each model's tokens, not what you paid on a plan. History is priced by ccusage at today's prices, with fast mode at its higher price. Live numbers use the estimates Claude Code and Codex report themselves.
 - **Tokens** are input, output, cache writes and cache reads. Agents re-read their context on every step, so most of any total is cache reads.
 - **History** comes from the logs on your computer, counted once by [ccusage](https://github.com/ccusage/ccusage). That covers the 20 tools it reads, Gemini, Antigravity, Grok and Copilot among them. Live reporting covers Claude Code and Codex.
 - **Working** is worked out from what an agent did last. It stops about 20 seconds after its final answer, or after a request fails. A long command keeps it going for up to 30 minutes.

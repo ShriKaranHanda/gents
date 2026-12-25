@@ -21,7 +21,13 @@ export function short(n) {
   return String(n)
 }
 
-/** Whole weeks ending today, Monday first unless told otherwise. Colour follows the square root of the day's tokens,
+/** $12.34, then $1,234 once cents stop mattering */
+export const money = n => '$' + n.toLocaleString('en-US', n < 100 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })
+
+/** The same state measured in dollars, or as it is when the relay hasn't any. */
+export const spent = s => (Object.keys(s.cost ?? {}).length ? { ...s, days: s.cost, dollars: true } : s)
+
+/** Whole weeks ending today, Monday first unless told otherwise. Colour follows the square root of the day's count,
  *  so a huge day stands out and a small one still shows. */
 export function heat({ days, today }, { tool, weeks: want, sunday } = {}) {
   const count = d => Object.entries(days[d] ?? {}).reduce((a, [t, n]) => a + (!tool || t === tool ? n : 0), 0)
@@ -44,7 +50,7 @@ export function heat({ days, today }, { tool, weeks: want, sunday } = {}) {
   return { cells, weeks, months: months.filter(m => m.week < weeks - 1) }
 }
 
-/** Tokens overall and per tool, and when each began. */
+/** Tokens or dollars overall and per tool, and when each began. */
 export function totals({ days }) {
   const out = { all: 0, tools: {}, first: {}, since: Object.keys(days).sort()[0] }
   for (const [day, byTool] of Object.entries(days)) {

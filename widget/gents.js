@@ -1,6 +1,6 @@
 // <a-gents src="https://your-relay"></a-gents>
 // Whatever the relay sends is shown as text and numbers, never run or parsed as HTML.
-import { brand, crowd, heat, nameOf, short, totals } from './heat.js'
+import { brand, crowd, heat, money, nameOf, short, spent, totals } from './heat.js'
 
 const HERE = new URL('.', import.meta.url).origin
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -75,7 +75,7 @@ const html = `<style>${css}</style>
 </section>`
 
 class Gents extends HTMLElement {
-  #state; #skew = 0; #sums; #map; #tool; #picked = null; #weeks; #fitted; #lost = 0
+  #state; #spent; #skew = 0; #sums; #used; #map; #tool; #picked = null; #weeks; #fitted; #lost = 0
   #shown = 0; #from = 0; #to = 0; #began = 0; #stops = []
 
   static observedAttributes = ['weeks', 'week-start']
@@ -133,7 +133,8 @@ class Gents extends HTMLElement {
   /** Takes a whole state, or a later one holding only the days that changed. */
   update(state) {
     this.#skew = state.now - Date.now()
-    this.#state = { ...state, days: state.part ? { ...this.#state?.days, ...state.days } : state.days }
+    const old = state.part ? this.#state : null
+    this.#state = { ...state, days: { ...old?.days, ...state.days }, cost: { ...old?.cost, ...state.cost } }
     this.#render()
   }
 
@@ -141,7 +142,9 @@ class Gents extends HTMLElement {
   #live() { return !this.#state.delay && (!this.#lost || Date.now() - this.#lost < 60_000) }
 
   #render() {
-    this.#sums = totals(this.#state)
+    this.#spent = spent(this.#state)
+    this.#used = totals(this.#state)
+    this.#sums = totals(this.#spent)
     // The count climbs between two numbers that were both really reported, never past the last one.
     if (this.#sums.all !== this.#to) {
       this.#from = this.#to && this.#live() ? this.#shown : this.#sums.all
@@ -176,16 +179,22 @@ class Gents extends HTMLElement {
       : last ? `${crowd(last.n)}, ${ago(Date.now() + this.#skew - last.at)}` : 'No agents yet'
   }
 
+  #say(n) { return this.#spent.dollars ? money(n) : Math.round(n).toLocaleString('en-US') }
+
   // One headline for whatever you're looking at: everything, one tool, or one day.
   #headline() {
-    const c = this.#map.cells[this.#picked], s = this.#sums, who = this.#tool ? `${nameOf(this.#tool)} ` : ''
+    const c = this.#map.cells[this.#picked], s = this.#sums, used = this.#used, tool = this.#tool, who = tool ? `${nameOf(tool)} ` : ''
     const n = c ? c.n : this.#tool ? s.tools[this.#tool] : this.#shown
-    this.total.textContent = n.toLocaleString('en-US')
+    this.total.textContent = this.#say(n)
     if (!c && !this.#tool) this.#fit()
-    this.$('#caption').textContent = c ? `${who}tokens on ${date(c.day, { weekday: 'short', month: 'short', day: 'numeric' })}`
-      : !s.since ? 'tokens'
-      : this.#tool ? `${who}tokens since ${date(s.first[this.#tool], { month: 'long', day: 'numeric' })}`
-      : `tokens since ${date(s.since, { month: 'long', day: 'numeric' })}`
+    // In dollars, the caption also says how many tokens that is, rounded.
+    const day = c && Object.entries(this.#state.days[c.day] ?? {}).reduce((a, [t, x]) => a + (!tool || t === tool ? x : 0), 0)
+    const tokens = this.#spent.dollars ? `${short(c ? day : tool ? used.tools[tool] : used.all)} ${who}tokens` : `${who}tokens`
+    const since = tool ? used.first[tool] : used.since
+    this.$('#caption').textContent = c ? `${tokens} on ${date(c.day, { weekday: 'short', month: 'short', day: 'numeric' })}`
+      : !since ? 'tokens'
+      : this.#spent.dollars ? `${tokens} at API prices since ${date(since, { month: 'short', day: 'numeric' })}`
+      : `${tokens} since ${date(since, { month: 'long', day: 'numeric' })}`
   }
 
   // A page with huge headings on a narrow screen: shrink the number until it fits.
@@ -199,7 +208,7 @@ class Gents extends HTMLElement {
 
   #count() {
     const k = Math.min(1, (performance.now() - this.#began) / 45_000)
-    const n = Math.round(this.#from + (this.#to - this.#from) * k)
+    const n = this.#from + (this.#to - this.#from) * k
     if (n === this.#shown || !this.#map) return
     this.#shown = n
     if (this.#picked == null && !this.#tool) this.#headline()
@@ -222,7 +231,7 @@ class Gents extends HTMLElement {
       b.dataset.tool = tool
       b.setAttribute('aria-pressed', String(tool === this.#tool))
       b.firstChild.textContent = nameOf(tool)
-      b.lastChild.textContent = short(n)
+      b.lastChild.textContent = this.#spent.dollars ? money(n) : short(n)
     })
     row.classList.toggle('picked', !!this.#tool)
   }
@@ -233,7 +242,7 @@ class Gents extends HTMLElement {
     const cell = parseFloat(style.gridAutoColumns), gap = parseFloat(style.columnGap)
     const fit = Math.max(4, Math.floor((this.$('section').clientWidth + gap) / (cell + gap)))
     const weeks = Math.min(fit, Math.max(1, Math.trunc(this.getAttribute('weeks')) || 53))
-    const map = this.#map = heat(this.#state, { tool: this.#tool, weeks, sunday: this.getAttribute('week-start') === 'sunday' })
+    const map = this.#map = heat(this.#spent, { tool: this.#tool, weeks, sunday: this.getAttribute('week-start') === 'sunday' })
     const id = map.cells[0].day + map.cells.length
     if (this.#weeks !== id) {
       this.#weeks = id
@@ -248,7 +257,7 @@ class Gents extends HTMLElement {
     }
     map.cells.forEach((c, i) => { box.children[i].className = `l${c.level}${i === this.#picked ? ' on' : ''}` })
     const best = map.cells.reduce((a, b) => (b.n > a.n ? b : a))
-    box.setAttribute('aria-label', `Tokens per day. ${plural(map.cells.filter(c => c.n).length, 'active day')}, the biggest ${date(best.day, { month: 'long', day: 'numeric' })} with ${short(best.n)}. Use the arrow keys to read each day.`)
+    box.setAttribute('aria-label', `${this.#spent.dollars ? 'Cost' : 'Tokens'} per day. ${plural(map.cells.filter(c => c.n).length, 'active day')}, the biggest ${date(best.day, { month: 'long', day: 'numeric' })} with ${this.#spent.dollars ? money(best.n) : short(best.n)}. Use the arrow keys to read each day.`)
   }
 
   #pick(i) {

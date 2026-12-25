@@ -2,6 +2,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { card } from './card.js'
 import { add, clean, combine, larger, sum } from './days.js'
+import { cloudKey } from './key.js'
 import { follow, pace, read } from './events.js'
 
 const open = { 'access-control-allow-origin': '*' }
@@ -23,7 +24,11 @@ export default {
     // Writing, or reading more than the public may, takes the key.
     const [, source, what] = pathname.match(/^\/from\/([a-z0-9-]{1,40})(?:\/(v1\/logs|history))?$/) ?? []
     if (source || pathname === '/sources' || pathname === '/delay') {
-      if (!env.KEY || !(await same(req.headers.get('authorization') ?? '', `Bearer ${env.KEY}`))) return new Response('Wrong key', { status: 401 })
+      const given = req.headers.get('authorization') ?? ''
+      const owner = env.KEY && await same(given, `Bearer ${env.KEY}`)
+      // Cloud agents get a lesser key, made from yours. All it can do is report as "cloud".
+      const cloud = !owner && env.KEY && source === 'cloud' && what === 'v1/logs' && req.method === 'POST' && await same(given, `Bearer ${await cloudKey(env.KEY)}`)
+      if (!owner && !cloud) return new Response('Wrong key', { status: 401 })
       if (pathname === '/sources') return Response.json(await site.sources())
       if (source && req.method === 'DELETE') return Response.json(await site.forget(source, searchParams.get('day')))
       if (req.method !== 'POST') return new Response('Not found', { status: 404 })
@@ -143,8 +148,8 @@ export class Site extends DurableObject {
     const [row] = this.sql('SELECT state FROM past WHERE at <= ? ORDER BY at DESC LIMIT 1', now - delay * 60_000)
     if (row) return { ...JSON.parse(row.state), now, delay }
     // Nothing old enough yet, so say nothing about today.
-    const s = this.present(now), { [s.today]: _, ...days } = s.days
-    return { ...s, delay, agents: [], last: null, days }
+    const s = this.present(now), { [s.today]: _, ...days } = s.days, { [s.today]: __, ...cost } = s.cost
+    return { ...s, delay, agents: [], last: null, days, cost }
   }
 
   present(now) {
@@ -152,7 +157,7 @@ export class Site extends DurableObject {
       .sort((a, b) => a.tool.localeCompare(b.tool) || a.helper - b.helper)
       .slice(0, MOST).map(a => ({ tool: a.tool, helper: a.helper, pace: pace(a, now) }))
     this.days ??= combine(this.sql('SELECT day, tool, n FROM days'))
-    return { v: 4, now, at: now, today: this.day(now), agents, last: this.get('last') ?? null, days: this.days }
+    return { v: 5, now, at: now, today: this.day(now), agents, last: this.get('last') ?? null, ...this.days }
   }
 
   /** Send everyone the news, with only the days that changed. Null means send every day afresh. */
@@ -176,7 +181,8 @@ export class Site extends DurableObject {
     const sockets = this.ctx.getWebSockets()
     if (!sockets.length) return
     const s = this.state(now)
-    const message = JSON.stringify(changed ? { ...s, part: true, days: Object.fromEntries(changed.map(d => [d, s.days[d]])) } : s)
+    const only = all => Object.fromEntries(changed.map(d => [d, all[d]]))
+    const message = JSON.stringify(changed ? { ...s, part: true, days: only(s.days), cost: only(s.cost) } : s)
     for (const ws of sockets) { try { ws.send(message) } catch { /* it just left */ } }
   }
 

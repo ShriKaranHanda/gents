@@ -1,6 +1,6 @@
 # Set up gents
 
-gents is a live widget for a person's website. It shows how many of their agents are working right now, every token they've used, and a heat map of their days, from Claude Code and Codex.
+gents is a live widget for a person's website. It shows how many of their agents are working right now, what their tokens would cost at API prices, and a heat map of their days, from Claude Code and Codex.
 
 These steps are for you, the agent. Follow them if the person you work for asked for gents. The source is https://github.com/ShriKaranHanda/gents.
 
@@ -27,7 +27,7 @@ npm ci --ignore-scripts
 npm run setup -- plan
 ```
 
-`plan` changes nothing. Tell the person in a few sentences what it says setup will do, and that anyone will be able to see their daily totals and how many agents are working, which also shows roughly when they're at work. Ask for a yes, and whether they want it live or an hour behind. Wait for the answer. In the same message, say that a Cloudflare sign-in may open next.
+`plan` changes nothing. Tell the person in a few sentences what it says setup will do, and that anyone will be able to see their daily totals in tokens and dollars and how many agents are working, which also shows roughly when they're at work. Ask for a yes, and whether they want it live or an hour behind. Wait for the answer. In the same message, say that a Cloudflare sign-in may open next.
 
 ## 2. Put up the relay
 
@@ -41,7 +41,7 @@ If that says they aren't signed in, run `npx wrangler login`, ask the person to 
 npm run setup
 ```
 
-It's safe to run again. It puts up the relay on their Cloudflare account, sends their token history, connects Claude Code and Codex, and ends by printing the relay's address, like `https://gents.THEIR-NAME.workers.dev`. It also prints settings for Claude's cloud sessions, with a private key in them: never put that key in the site, a commit or your reply.
+It's safe to run again. It puts up the relay on their Cloudflare account, sends their token history, connects Claude Code and Codex, and ends by printing the relay's address, like `https://gents.THEIR-NAME.workers.dev`. It saves a private key in `~/.gents/config.json`: never put that key in the site, a commit or your reply.
 
 If they chose an hour behind, run `npm run setup -- delay 60` now, before you touch the site.
 
@@ -102,4 +102,4 @@ Commit or publish the site only if the person asked you to, or that's how you al
 - where the widget is, and the relay's address
 - that sessions they start from now on will show as working agents, but ones already open won't
 - that in `~/.gents/app`, `npm run setup -- delay 60` puts the public numbers an hour behind, `delay 0` makes them live, and `npm run setup -- undo` disconnects their tools
-- that to count Claude's cloud sessions too, they can run `npm run setup` there themselves and follow what it prints
+- that to count Claude's cloud sessions too, they can run `npm run setup -- cloud` there themselves and follow its two steps
