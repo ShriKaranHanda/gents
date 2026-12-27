@@ -12,7 +12,7 @@ The numbers are self-reported: they come from your own tools, and nobody checks 
 
 ![The widget with made-up numbers: five dots for five working agents, what the tokens would cost and a heat map](art/widget.jpg)
 
-Claude Code and Codex can already report their own usage, so gents points them at a small relay on your Cloudflare account and adds up what they say. Every 5 minutes it also looks through the AI logs on your computer, adds anything that was missed, and stops again.
+Claude Code and Codex can already report their own usage, so gents points them at a small relay on your Cloudflare account and adds up what they say. It also looks through the AI logs on your computer regularly, adds anything that was missed, and stops again.
 
 ## Set it up
 
@@ -59,7 +59,7 @@ It says what's connected, when each tool last reported, and what to do about any
 | An agent in the ChatGPT app | It shows as Codex, because that's what runs it. |
 | A Claude cloud session or project | Its environment doesn't have the settings, or the session is older than they are. |
 | An agent that just finished | Its dot goes about 20 seconds after its last answer. |
-| Gemini, Antigravity, Grok's terminal and others | They don't get dots. Their tokens are added within 5 minutes. |
+| Gemini, Antigravity, Grok's terminal and others | They don't get dots. Their tokens are added within 5 minutes, or within an hour the first time you use one. |
 | Codex cloud tasks, Cursor, and ordinary Claude and ChatGPT chats | gents can't count these. |
 
 ### If some tokens were missed
@@ -76,7 +76,7 @@ All of these run in `~/.gents/app`.
 - **Show everything an hour late:** `npm run setup -- delay 60`, and `delay 0` to go back.
 - **See what setup will do without doing it:** `npm run setup -- plan`.
 - **Another computer:** `GENTS_KEY=... npm run setup -- join https://gents.you.workers.dev`. The key is in `~/.gents/config.json` on the first.
-- **Undo:** `npm run setup -- undo` disconnects your tools and stops the 5-minute check.
+- **Undo:** `npm run setup -- undo` disconnects your tools and stops the regular check.
 - **Host the script yourself:** copy `widget/gents.js` and `widget/heat.js` into your site, side by side, and load that `gents.js` instead. Then nobody can change what runs on your site, even if they get into your Cloudflare account.
 
 For a GitHub README, use the image: `[![AI usage](https://gents.you.workers.dev/card.svg)](https://github.com/ShriKaranHanda/gents)`.

@@ -39,7 +39,7 @@ Wait for the answer.
 npm run setup
 ```
 
-It opens the Cloudflare sign-in if it's needed, and waits for the person. Then it puts up the relay on their account, sends their token history, connects Claude Code and Codex, and starts a check of the logs every 5 minutes. It ends with the relay's address, like `https://gents.THEIR-NAME.workers.dev`, and a list of what works. It's safe to run again. If it asks you something, answer with what the person told you.
+It opens the Cloudflare sign-in if it's needed, and waits for the person. Then it puts up the relay on their account, sends their token history, connects Claude Code and Codex, and starts a regular check of the logs. It ends with the relay's address, like `https://gents.THEIR-NAME.workers.dev`, and a list of what works. It's safe to run again. If it asks you something, answer with what the person told you.
 
 It saves a private key in `~/.gents/config.json`: never put that key in the site, a commit or your reply.
 

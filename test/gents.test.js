@@ -179,6 +179,26 @@ test('missed days are caught up on, sent once, and tried again after a failure',
   assert.equal(lastSync(home).failed, undefined)
 })
 
+test('the logs are left alone while there can be nothing to find in them', async () => {
+  connect('https://a.dev', 'k', 'computer-1')
+  let looks = 0, days = { '2026-12-25': { claude: [5, 0, 0, 0] } }
+  const go = (h, min) => sync({ home, url: 'https://a.dev', now: local(2026, 12, 25, h, min), count: async () => { looks++; return days }, send: async () => {} })
+  saveSync(home, { at: local(2026, 12, 25, 12) })
+  await go(12, 5)
+  assert.equal(looks, 1, 'the first round after setup always looks')
+  assert.equal(await go(12, 10), null)
+  assert.equal(looks, 1)
+  days = { '2026-12-25': { claude: [5, 0, 0, 0], gemini: [1, 0, 0, 0] } }
+  assert.deepEqual(await go(13, 1), { '2026-12-25': { gemini: [1, 0, 0, 0] } })
+  looks = 0
+  await go(13, 6)
+  assert.equal(looks, 1, 'with a tool that only leaves logs, it looks every time')
+  days = { '2026-12-25': { claude: [5, 0, 0, 0] } }
+  await go(23, 50)
+  assert.deepEqual(await go(24, 16), days, 'a finished day is sent as soon as it is over')
+  disconnect()
+})
+
 test('the schedule survives odd paths', () => {
   const what = { node: '/a b/node', script: '/x&<y>/100%/$z/setup.js', env: { CODEX_HOME: '/c "d"' } }
   assert.match(plist(what), /<string>\/x&#38;&#60;y&#62;\/100%\/\$z\/setup\.js<\/string><string>sync<\/string>/)

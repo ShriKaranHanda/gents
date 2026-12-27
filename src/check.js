@@ -27,7 +27,7 @@ export function findings({ url, source, relay, tools, scheduled, last = {}, now 
   const { at, failed } = last
   if (!scheduled) out.push(['○', 'Missed tokens and other AI tools aren\'t added on their own here. Run "npm run setup" now and then to add them.'])
   else if (failed) out.push(['✗', `The last look for missed tokens didn't work, ${ago(now - failed.at)}: ${failed.why} It tries again every 5 minutes.`])
-  else if (!at || now - at > 3_600_000) out.push(['✗', `The last look for missed tokens was ${at ? ago(now - at) : 'never'}. If this computer has been awake for a while, run "npm run setup" to start it again.`])
+  else if (!at || now - at > 7_200_000) out.push(['✗', `The last look for missed tokens was ${at ? ago(now - at) : 'never'}. If this computer has been awake for a while, run "npm run setup" to start it again.`])
   else out.push(['✓', `Missed tokens and other AI tools are added on their own. Last look: ${ago(now - at)}.`])
   const cloud = relay.heard['cloud/claude']
   out.push(cloud ? ['✓', `Claude's cloud sessions are connected. They last reported ${ago(now - cloud)}.`]

@@ -66,7 +66,8 @@ const plan = () => `Setup will:
   3. Connect Claude Code and Codex, so they report their own usage as they work. That's free and
      uses no tokens. Codex's reports include the commands it runs and the edits it makes, which your
      relay drops. This changes ${files.claude} and ${files.codex}.
-  4. Check the logs again every 5 minutes, to add anything missed and your other AI tools.
+  4. Check the logs again regularly, every 5 minutes at most, to add anything missed and your
+     other AI tools.
   5. Save the relay's address and key in ${file}.
 Anyone who visits your page will see your daily totals and how many agents are working now,
 which also shows roughly when you're at work.
@@ -128,8 +129,8 @@ async function main() {
   const send = days => relayed(`/from/${c.source}/history`, { method: 'POST', body: JSON.stringify({ days, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }) })
   if (command === 'sync') {
     if (!c.url) throw new Error('Not set up yet. Run "npm run setup" first.')
-    const sent = Object.keys(await sync({ home, url: c.url, send }))
-    console.log(sent.length ? `Sent what was missing for ${sent.join(', ')}.` : 'Nothing was missing.')
+    const days = await sync({ home, url: c.url, send }), sent = Object.keys(days ?? {})
+    console.log(!days ? 'Nothing to look for yet. Only tools that report live are in use, and today isn\'t over.' : sent.length ? `Sent what was missing for ${sent.join(', ')}.` : 'Nothing was missing.')
     return
   }
   const check = async () => {
