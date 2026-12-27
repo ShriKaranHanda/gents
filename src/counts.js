@@ -13,9 +13,9 @@ const prices = join(dirname(fileURLToPath(import.meta.url)), 'prices.json')
 const root = dirname(createRequire(import.meta.url).resolve('ccusage/package.json'))
 
 /** { '2026-12-24': { claude: [input, output, cacheWrite, cacheRead, millionths of a dollar] } } */
-export async function countTokens({ since, env = process.env } = {}) {
+export async function countTokens({ offline, env = process.env } = {}) {
   const args = [join(root, 'src/cli.js'), 'daily', '--json', '--by-agent', '--config', prices]
-  if (since) args.push('--since', since)
+  if (offline) args.push('--offline')
   // ccusage sends a daily usage ping unless told not to. Ours never does.
   const { stdout } = await run(process.execPath, args, { env: { ...env, DO_NOT_TRACK: '1' }, maxBuffer: 1 << 28 })
   return fromReport(JSON.parse(stdout))

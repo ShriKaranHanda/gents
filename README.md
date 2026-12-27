@@ -12,42 +12,72 @@ The numbers are self-reported: they come from your own tools, and nobody checks 
 
 ![The widget with made-up numbers: five dots for five working agents, what the tokens would cost and a heat map](art/widget.jpg)
 
-Nothing runs in the background. Claude Code and Codex can already report their own usage, so gents points them at a small relay on your Cloudflare account and adds up what they say.
+Claude Code and Codex can already report their own usage, so gents points them at a small relay on your Cloudflare account and adds up what they say. Every 5 minutes it also looks through the AI logs on your computer, adds anything that was missed, and stops again.
 
 ## Set it up
 
-This repo is instructions your agent will follow, so check that you're on github.com/ShriKaranHanda/gents and not a copy.
+You need [Node](https://nodejs.org) 22 or later and a Cloudflare account. The free plan is enough for most people.
 
-Tell your agent:
+**The easy way:** on the computer where you use AI, tell Claude Code or Codex:
 
-> Clone github.com/ShriKaranHanda/gents, follow its README to set it up, and add the widget to my site.
+> Read https://gents.shrikaranhanda.com and add gents to my site.
 
-Or do it yourself. You need Node 22 or later and a Cloudflare account; the free plan is enough for a personal site.
+**Or do it yourself,** in three steps.
+
+**1. Paste this into a terminal.** It asks before it changes anything, and opens Cloudflare for you to sign in.
 
 ```sh
-git clone https://github.com/ShriKaranHanda/gents && cd gents
-npm ci --ignore-scripts
-npm run setup
+git clone https://github.com/ShriKaranHanda/gents ~/.gents/app && cd ~/.gents/app && npm run setup
 ```
 
-That puts up the relay, sends the token history already on your computer, connects Claude Code and Codex, and prints the relay's address. `npm run setup -- plan` says what it will do without doing it.
+**2. Quit Claude, ChatGPT and Codex fully, and open them again.** They only start reporting then, and only for what you start afterwards.
 
-Then copy `widget/gents.js` and `widget/heat.js` into your site, side by side, and add:
+**3. Add two lines to your page.** Setup prints them with your own address filled in.
 
 ```html
-<script type="module" src="gents.js"></script>
+<script type="module" src="https://gents.you.workers.dev/gents.js"></script>
 <a-gents src="https://gents.you.workers.dev"></a-gents>
 ```
 
-Hosting the script yourself means nobody can change what runs on your site, even if they get into your relay. If you'd rather have it update itself, load `https://gents.you.workers.dev/gents.js` instead.
+That's all. This repo is code that runs on your computer and instructions your agent will follow, so check that you're on github.com/ShriKaranHanda/gents and not a copy.
 
-If Cloudflare asks you to sign in, run `npx wrangler login` once, in this folder. Agents: a person has to approve that in their browser.
+### If you use Claude in the cloud
 
-Sessions you start afterwards will show. Setup is safe to run again: it updates the relay and sends any history it's missing.
+Cloud sessions run on Claude's computers, so they need the settings too. `npm run setup -- cloud` copies them for you and tells you where to paste them, once. Then pick that environment in the settings of **each** Claude project you use. A project doesn't use it until you do, and there's no one switch for all of them.
 
-- **Claude's cloud sessions:** run `npm run setup -- cloud`, and follow its two steps in your cloud environment's settings at claude.ai/code. For a project's threads, that's the environment picked in the project's settings. Anyone who can use the environment can use the key you add, but it can only add to your cloud numbers.
-- **Another computer:** run `GENTS_KEY=... npm run setup -- join https://gents.you.workers.dev`. The key is in `~/.gents/config.json` on the first.
-- **Undo:** `npm run setup -- undo`.
+### Is it working?
+
+```sh
+cd ~/.gents/app && npm run setup -- check
+```
+
+It says what's connected, when each tool last reported, and what to do about anything that isn't working.
+
+| If this is missing | It's probably because |
+| --- | --- |
+| An agent on your computer | It was already open when you ran setup. Quit the app and open it again. |
+| An agent in the ChatGPT app | It shows as Codex, because that's what runs it. |
+| A Claude cloud session or project | Its environment doesn't have the settings, or the session is older than they are. |
+| An agent that just finished | Its dot goes about 20 seconds after its last answer. |
+| Gemini, Antigravity, Grok's terminal and others | They don't get dots. Their tokens are added within 5 minutes. |
+| Codex cloud tasks, Cursor, and ordinary Claude and ChatGPT chats | gents can't count these. |
+
+### If some tokens were missed
+
+They're added on their own, from the logs on your computer: Claude Code's and Codex's once the day is over, other tools' within 5 minutes. If your computer was off, it catches up when it's back on.
+
+Three things can't be recovered: which agents were working at a moment that was missed, cloud sessions from before you connected them, and logs that are already deleted. Claude Code deletes most of its logs after 30 days. Days gents has already counted stay counted.
+
+### More
+
+All of these run in `~/.gents/app`.
+
+- **Update gents:** `git pull && npm run setup`. Setup is always safe to run again.
+- **Show everything an hour late:** `npm run setup -- delay 60`, and `delay 0` to go back.
+- **See what setup will do without doing it:** `npm run setup -- plan`.
+- **Another computer:** `GENTS_KEY=... npm run setup -- join https://gents.you.workers.dev`. The key is in `~/.gents/config.json` on the first.
+- **Undo:** `npm run setup -- undo` disconnects your tools and stops the 5-minute check.
+- **Host the script yourself:** copy `widget/gents.js` and `widget/heat.js` into your site, side by side, and load that `gents.js` instead. Then nobody can change what runs on your site, even if they get into your Cloudflare account.
 
 For a GitHub README, use the image: `[![AI usage](https://gents.you.workers.dev/card.svg)](https://github.com/ShriKaranHanda/gents)`.
 
@@ -99,7 +129,11 @@ The words are in English and can't be changed yet. The GitHub README image takes
 
 ## What gets sent, and what's public
 
-Claude Code and Codex send their telemetry straight to your relay, not to us. It includes token counts, times, session ids, model and tool names, and your account email. It doesn't include prompts, replies, code or commands, unless you turned those on yourself. [The relay](relay/src/events.js) reads the counts, costs, times, ids and Codex's model names and drops the rest.
+**Telemetry** is a tool reporting on itself as it works: a short record each time a reply finishes or a command starts. Claude Code and Codex send theirs straight to your relay, not to us. It's free and uses no tokens. It includes token counts, times, session ids, model and tool names, and your account email. It doesn't include your prompts or the AI's replies, unless you turned those on yourself.
+
+**Codex also sends what it does,** meaning the commands it runs and the edits it makes to your code, and we found no setting that stops it. gents does turn off sending the results, such as what a command prints. Claude Code sends neither, unless you turned that on. [The relay](relay/src/events.js) keeps the counts, costs, times, ids and Codex's model names and drops everything else, commands and code included. The full lists are in [Claude Code's documentation](https://code.claude.com/docs/en/monitoring-usage) and [Codex's](https://learn.chatgpt.com/docs/config-file/config-advanced).
+
+**Logs** are files each tool keeps on your computer. They hold your whole conversations, including any password or key an agent has read. gents reads them on your computer and sends only dates, tool names, token counts and costs.
 
 Your page and `/state` are public. Anyone can see each day's total per tool, and how many agents are working at this moment, which also shows roughly when you're at work. To blur that, run `npm run setup -- delay 60`, and everything public runs an hour behind.
 
@@ -114,18 +148,21 @@ npm run setup                     # send this computer's own history again
 
 A day whose logs are already gone from your computer can't be sent again, so forget single days where you can.
 
+Cloudflare's free plan allows [100,000 database writes a day](https://developers.cloudflare.com/durable-objects/platform/pricing/). We estimate that covers several thousand AI replies. Past it you aren't charged, but the relay can stop until midnight UTC, and the missed tokens are added later. The paid plan starts at $5 a month.
+
 Public reads are limited per visitor and cached for a few seconds. A determined flood can still use up Cloudflare's free daily requests, and the widget then waits until midnight UTC. If that matters to you, put the relay on your own domain, with a Cloudflare rate limiting rule in front.
 
 ## How it counts
 
 - **Dollars** are what the API would have charged for each model's tokens, not what you paid on a plan. History is priced by ccusage at today's prices, with fast mode at its higher price. Live numbers use Claude Code's own estimates, and OpenAI's price list for Codex.
 - **Tokens** are input, output, cache writes and cache reads. Agents re-read their context on every step, so most of any total is cache reads.
-- **History** comes from the logs on your computer, counted once by [ccusage](https://github.com/ccusage/ccusage). That covers the 20 tools it reads, Gemini, Antigravity, Grok and Copilot among them. Live reporting covers Claude Code and Codex.
+- **History** comes from the logs on your computer, counted once by [ccusage](https://github.com/ccusage/ccusage). That covers the 20 tools it reads, Gemini, Antigravity, Grok's terminal and Copilot's among them. Live reporting covers Claude Code and Codex.
 - **Working** is worked out from what an agent did last. It stops about 20 seconds after its final answer, or after a request fails. A long command keeps it going for up to 30 minutes.
 - **Subagents count,** each as one agent. A Claude agent also counts while it waits for its subagents. A Codex agent doesn't say it's waiting, so after 20 seconds only its subagents count until it carries on.
 - **Above 20,** the widget says "20+ agents", and the relay doesn't publish the exact number.
 - **When nothing is working,** the widget shows the most agents that last worked together, and how long ago.
-- **Not counted:** the Claude and ChatGPT apps' ordinary chats, and Codex cloud tasks.
+- **Catching up** never lowers a day. The larger of the relay's count and the logs' wins, and a tool that reports live only has its finished days checked, so nothing is counted twice.
+- **Not counted:** the Claude and ChatGPT apps' ordinary chats, Cowork, Codex cloud tasks, and Cursor.
 
 ## Work on it
 

@@ -1,7 +1,8 @@
 import { sum } from './days.js'
 
 // Claude Code and Codex both have OpenTelemetry built in. This reads the few events we need
-// out of what they send and ignores the rest. Prompts and replies are never in it by default.
+// out of what they send and drops the rest. Prompts and replies aren't in it by
+// default. The commands Codex runs and the edits it makes are, and we found no setting to leave them out.
 const value = v => v && Object.values(v)[0]
 const int = n => Math.min(1e8, Math.max(0, Math.trunc(Number(n)) || 0)) // no single reply is bigger
 const micros = usd => Math.min(1e10, Math.max(0, Math.round(Number(usd) * 1e6) || 0))

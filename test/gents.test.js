@@ -5,9 +5,12 @@ import { test } from 'node:test'
 import { card } from '../relay/src/card.js'
 import { add, clean, cleanPrices, combine, larger, price, sum } from '../relay/src/days.js'
 import { follow, read } from '../relay/src/events.js'
-import { connect, disconnect } from '../src/connect.js'
+import { connect, connected, connections, disconnect } from '../src/connect.js'
 import { cloudKey } from '../relay/src/key.js'
 import { countTokens, fromReport, pricesFrom } from '../src/counts.js'
+import { ago, findings } from '../src/check.js'
+import { plist, units } from '../src/schedule.js'
+import { lastSync, news, saveSync, sync } from '../src/sync.js'
 import { beneath, big, brand, crowd, heat, money, short, totals } from '../widget/heat.js'
 import { fakeHome, SECRET } from './fixture.js'
 
@@ -129,6 +132,8 @@ test('connecting keeps your other settings, can be repeated, and can be undone',
   const once = [claude, codex].map(f => readFileSync(f, 'utf8'))
   assert.ok(once.every(t => t.includes('https://a.dev/from/computer-1/v1/logs')))
   assert.equal(JSON.parse(once[0]).env.FOO, '1')
+  assert.match(once[1], /^tool_result = \{ max_bytes = 0 \}$/m, 'what Codex\'s commands print stays on the computer')
+  assert.deepEqual([connected('https://a.dev'), connected('https://b.dev')], [['claude', 'codex'], []])
   connect('https://a.dev', 'k', 'computer-1')
   assert.deepEqual([claude, codex].map(f => readFileSync(f, 'utf8')), once)
   disconnect()
@@ -136,6 +141,60 @@ test('connecting keeps your other settings, can be repeated, and can be undone',
   writeFileSync(claude, JSON.stringify({ env: { OTEL_EXPORTER_OTLP_ENDPOINT: 'https://work' } }))
   writeFileSync(codex, '[otel]\nexporter = "none"\n')
   assert.deepEqual(connect('https://a.dev', 'k', 'computer-1'), { claude: false, codex: false })
+  assert.deepEqual(connections('https://a.dev'), { claude: 'elsewhere', codex: 'elsewhere' })
+  writeFileSync(claude, before[0])
+  writeFileSync(codex, before[1])
+  assert.deepEqual(connections('https://a.dev'), { claude: 'off', codex: 'off' })
+})
+
+const local = (y, m, d, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime()
+
+test('a tool that reports live only has its finished days sent, so nothing is counted twice', () => {
+  const days = { '2026-12-24': { claude: [9, 0, 0, 0], gemini: [2, 0, 0, 0] }, '2026-12-25': { claude: [5, 0, 0, 0], gemini: [3, 0, 0, 0] } }
+  const at = (h, min) => news(days, { live: ['claude'], now: local(2026, 12, 25, h, min) })
+  assert.deepEqual(at(12, 0), { '2026-12-24': days['2026-12-24'], '2026-12-25': { gemini: [3, 0, 0, 0] } })
+  assert.deepEqual(at(0, 5)['2026-12-24'], { gemini: [2, 0, 0, 0] }, 'the last replies before midnight get time to arrive')
+  assert.deepEqual(news(days, { now: local(2026, 12, 25, 12) }), days, 'without live reports, today counts too')
+  assert.deepEqual(news(days, { sent: { '2026-12-24': { claude: 9, gemini: 1 }, '2026-12-25': { claude: 5, gemini: 3 } } }), { '2026-12-24': { gemini: [2, 0, 0, 0] } })
+})
+
+test('missed days are caught up on, sent once, and tried again after a failure', async () => {
+  const asked = [], sent = []
+  let days = { '2026-12-20': { gemini: [9, 0, 0, 0] }, '2026-12-22': { gemini: [1, 0, 0, 0] } }, down = false
+  const go = now => sync({ home, url: 'https://a.dev', now, count: async o => { asked.push(o); return days }, send: async d => { if (down) throw new Error('The relay answered 503.'); sent.push(d) } })
+  saveSync(home, { at: local(2026, 12, 22, 12) })
+  await go(local(2026, 12, 25, 12))
+  assert.deepEqual(sent[0], { '2026-12-22': { gemini: [1, 0, 0, 0] } }, 'it looks back to just before it last worked')
+  assert.deepEqual([asked.length, sent.length], [2, 1])
+  await go(local(2026, 12, 22, 13))
+  assert.deepEqual([asked.length, sent.length], [3, 1], 'nothing new, so no prices are fetched and nothing is sent')
+  days = { '2026-12-22': { gemini: [4, 0, 0, 0] } }
+  down = true
+  await assert.rejects(go(local(2026, 12, 22, 14)))
+  assert.equal(lastSync(home).failed.why, 'The relay answered 503.')
+  assert.equal(lastSync(home).at, local(2026, 12, 22, 13))
+  down = false
+  await go(local(2026, 12, 22, 15))
+  assert.deepEqual(sent[1], days)
+  assert.equal(lastSync(home).failed, undefined)
+})
+
+test('the schedule survives odd paths', () => {
+  const what = { node: '/a b/node', script: '/x&<y>/100%/$z/setup.js', env: { CODEX_HOME: '/c "d"' } }
+  assert.match(plist(what), /<string>\/x&#38;&#60;y&#62;\/100%\/\$z\/setup\.js<\/string><string>sync<\/string>/)
+  assert.match(units(what)['gents.service'], /^Environment="CODEX_HOME=\/c \\"d\\""\nExecStart="\/a b\/node" "\/x&<y>\/100%%\/\$\$z\/setup\.js" sync$/m)
+})
+
+test('the check says what works and what to do about the rest', () => {
+  const now = 1e12, base = { url: 'https://a.dev', source: 'computer-1', scheduled: true, last: { at: now - 120_000 }, now }
+  const marks = f => f.map(([mark]) => mark).join('')
+  const good = findings({ ...base, relay: { status: 200, heard: { 'computer-1/claude': now, 'computer-2/codex': now, 'cloud/claude': now } }, tools: { claude: 'on', codex: 'on' } })
+  assert.equal(marks(good), '✓✓○✓✓')
+  assert.match(good[2][1], /ChatGPT app/)
+  assert.equal(marks(findings({ ...base, scheduled: false, relay: { status: 200, heard: {} }, tools: { claude: 'elsewhere', codex: 'off' } })), '✓○✗○○')
+  assert.match(findings({ ...base, last: { at: now, failed: { at: now, why: 'No.' } }, relay: { status: 200, heard: {} }, tools: {} })[1][1], /No\./)
+  for (const [status, words] of [[401, /different key/], [404, /older version/], [503, /midnight UTC/], ['ENOTFOUND', /reach/]]) assert.match(findings({ ...base, relay: { status }, tools: {} })[0][1], words)
+  assert.deepEqual([0, 60_000, 90 * 60_000, 72 * 3_600_000].map(ago), ['just now', '1 minute ago', '2 hours ago', '3 days ago'])
 })
 
 test('the heat map ends today, and its days add up to the total', () => {

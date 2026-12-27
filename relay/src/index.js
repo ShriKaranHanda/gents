@@ -23,13 +23,14 @@ export default {
 
     // Writing, or reading more than the public may, takes the key.
     const [, source, what] = pathname.match(/^\/from\/([a-z0-9-]{1,40})(?:\/(v1\/logs|history))?$/) ?? []
-    if (source || pathname === '/sources' || pathname === '/delay' || pathname === '/prices') {
+    if (source || pathname === '/sources' || pathname === '/heard' || pathname === '/delay' || pathname === '/prices') {
       const given = req.headers.get('authorization') ?? ''
       const owner = env.KEY && await same(given, `Bearer ${env.KEY}`)
       // Cloud agents get a lesser key, made from yours. All it can do is report as "cloud".
       const cloud = !owner && env.KEY && source === 'cloud' && what === 'v1/logs' && req.method === 'POST' && await same(given, `Bearer ${await cloudKey(env.KEY)}`)
       if (!owner && !cloud) return new Response('Wrong key', { status: 401 })
       if (pathname === '/sources') return Response.json(await site.sources())
+      if (pathname === '/heard') return Response.json(await site.whoReported())
       if (source && req.method === 'DELETE') return Response.json(await site.forget(source, searchParams.get('day')))
       if (req.method !== 'POST') return new Response('Not found', { status: 404 })
       let body
@@ -99,6 +100,7 @@ export class Site extends DurableObject {
       const a = follow(row && JSON.parse(row.a), e)
       this.sql('INSERT OR REPLACE INTO agents VALUES (?, ?, ?)', id, a.until, JSON.stringify(a))
     }
+    this.note(source, events, now)
     if (now - (this.swept ?? 0) > 3_600_000) {
       this.swept = now
       this.sql('DELETE FROM seen WHERE at < ?', now - 2 * 86_400_000)
@@ -106,6 +108,14 @@ export class Site extends DurableObject {
     }
     await this.tell([...changed])
   }
+
+  /** Remember when each tool last reported, to the nearest five minutes, so setup can say what works. */
+  note(source, events, now) {
+    const heard = this.get('heard') ?? {}
+    const stale = [...new Set(events.map(e => `${source}/${e.tool}`))].filter(k => now - (heard[k] ?? 0) > 300_000)
+    if (stale.length) this.set('heard', { ...heard, ...Object.fromEntries(stale.map(k => [k, now])) })
+  }
+  whoReported() { return { heard: this.get('heard') ?? {}, delay: this.get('delay') ?? 0 } }
 
   prices(prices) { if (Object.keys(prices).length) this.set('prices', prices) }
 
@@ -143,6 +153,7 @@ export class Site extends DurableObject {
     const gone = this.sql(`SELECT day, tool, n FROM days ${where}`, source, day)
     this.sql(`DELETE FROM days ${where}`, source, day)
     if (!day) this.sql(`DELETE FROM agents WHERE substr(id, 1, ?) = ?`, source.length + 1, source + '/')
+    if (!day) this.set('heard', Object.fromEntries(Object.entries(this.get('heard') ?? {}).filter(([k]) => !k.startsWith(source + '/'))))
     this.sql('DELETE FROM past')
     this.days = null
     await this.tell(null)

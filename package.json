@@ -10,7 +10,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "setup": "node src/setup.js",
+    "setup": "node src/install.js && node src/setup.js",
     "demo": "node demo/serve.js",
     "website": "wrangler dev -c website/wrangler.jsonc"
   },

@@ -17,6 +17,9 @@ export const claudeEnv = (url, key, source) => ({
   OTEL_EXPORTER_OTLP_LOGS_HEADERS: `Authorization=Bearer ${key}`,
 })
 
+const claudeSettings = () => {
+  try { return JSON.parse(text(claudeFile()) || '{}') } catch { throw new Error(`${claudeFile()} isn't valid JSON, so gents left it alone. Fix it and try again.`) }
+}
 const text = file => (existsSync(file) ? readFileSync(file, 'utf8') : '')
 function save(file, content) {
   mkdirSync(dirname(file), { recursive: true })
@@ -24,24 +27,43 @@ function save(file, content) {
   renameSync(file + '.gents', file)
 }
 
+const claudeElsewhere = env => !!(env.OTEL_EXPORTER_OTLP_ENDPOINT || (env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT && !env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT.includes('/from/')))
+const codexElsewhere = config => /^\s*(\[otel[\].]|otel\s*[.=])/m.test(config)
+
+/** What each tool on this computer does now: "on" reports to this relay, "elsewhere" to someone else, "off" to nobody. */
+export function connections(url) {
+  const out = {}
+  if (existsSync(dirname(claudeFile()))) {
+    const env = claudeSettings().env ?? {}
+    out.claude = env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT?.startsWith(`${url}/from/`) ? 'on' : claudeElsewhere(env) ? 'elsewhere' : 'off'
+  }
+  if (existsSync(dirname(codexFile()))) {
+    const [ours] = text(codexFile()).match(BLOCK) ?? []
+    out.codex = ours?.includes(`"${url}/from/`) ? 'on' : codexElsewhere(text(codexFile()).replace(BLOCK, '\n')) ? 'elsewhere' : 'off'
+  }
+  return out
+}
+export const connected = url => Object.entries(connections(url)).filter(([, is]) => is === 'on').map(([tool]) => tool)
+
 /** Returns what was connected. Never touches telemetry you already send elsewhere. */
 export function connect(url, key, source) {
   const done = {}
   if (existsSync(dirname(claudeFile()))) {
-    const settings = JSON.parse(text(claudeFile()) || '{}')
+    const settings = claudeSettings()
     const env = settings.env ?? {}, ours = claudeEnv(url, key, source)
-    const other = env.OTEL_EXPORTER_OTLP_ENDPOINT || (env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT && !env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT.includes('/from/'))
+    const other = claudeElsewhere(env)
     if (!other) save(claudeFile(), JSON.stringify({ ...settings, env: { ...env, ...ours } }, null, 2) + '\n')
     done.claude = !other
   }
   if (existsSync(dirname(codexFile()))) {
     const rest = text(codexFile()).replace(BLOCK, '\n')
-    const other = /^\s*(\[otel[\].]|otel\s*[.=])/m.test(rest)
+    const other = codexElsewhere(rest)
     if (!other) {
       save(codexFile(), `${rest.trimEnd()}\n\n${OPEN}
 [otel]
 log_user_prompt = false
 log_sse_deltas = false
+tool_result = { max_bytes = 0 }
 exporter = { otlp-http = { endpoint = "${url}/from/${source}/v1/logs", protocol = "json", headers = { Authorization = "Bearer ${key}" } } }
 ${CLOSE}\n`.trimStart())
     }
@@ -52,7 +74,7 @@ ${CLOSE}\n`.trimStart())
 
 export function disconnect() {
   if (existsSync(claudeFile())) {
-    const settings = JSON.parse(text(claudeFile()) || '{}')
+    const settings = claudeSettings()
     if (settings.env?.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT?.includes('/from/')) {
       for (const k of Object.keys(claudeEnv('', '', ''))) delete settings.env[k]
       if (!Object.keys(settings.env).length) delete settings.env
