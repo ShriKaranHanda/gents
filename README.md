@@ -111,6 +111,8 @@ Everything below is ordinary CSS on `a-gents`, and all of it is optional.
 
 On a dark or strongly coloured background, `--accent: #fff` and a light `color` are usually all it needs, because the rest is mixed from those.
 
+Until the first numbers arrive, bars in the `--empty` colour stand where the words will be, over an empty heat map, so nothing on the page moves when they come.
+
 Hide a piece with `display: none`, as in `a-gents::part(tools) { display: none; }`. The small gents name isn't one of the pieces: it stays, in its own lettering and your text colour, with a star beside it, and links here.
 
 Five things are attributes: `show="tokens"` leads with the token count and puts the dollars in the small text, instead of the other way round, `cost="off"` leaves dollars out altogether, `cents="on"` adds cents to the big number, `weeks="26"` limits how far back the heat map goes, and `week-start="sunday"` starts weeks on Sunday.

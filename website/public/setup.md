@@ -91,7 +91,7 @@ It already takes its font, size and colour from the page, and has no box or back
 Done means all of these are true:
 
 - `npm run setup -- check` has no ✗.
-- The widget on the page shows their total within a few seconds. If it stays empty, look in the console for a blocked script or connection. The total is the `h2` inside `<a-gents>`; everything else is in its `shadowRoot`.
+- The widget on the page shows their total within a few seconds. If it stays on its blank placeholders, look in the console for a blocked script or connection. The total is the `h2` inside `<a-gents>`; everything else is in its `shadowRoot`.
 - The page has no new errors in its console.
 
 Commit or publish the site only if the person asked you to, or that's how you already work together. Then tell them where the widget is, and these, in your own words and only where they apply:

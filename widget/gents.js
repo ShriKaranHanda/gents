@@ -55,6 +55,8 @@ button b { font-weight:500; }
 .brand a:hover .star, .brand a:focus-visible .star { fill:currentColor; }
 button:focus-visible, .brand a:focus-visible, .map:focus-visible { outline:2px solid var(--accent); outline-offset:4px; border-radius:4px; }
 .off { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.loading .dots i { --dot:var(--empty); animation:none; }
+.loading .tools { pointer-events:none; }
 @media (prefers-reduced-motion:reduce) { * { animation:none !important; transition:none !important; } }
 `
 
@@ -73,6 +75,15 @@ const html = `<style>${css}</style>
   <div class="tools" part="tools" role="group" aria-label="Show one tool"></div>
   <span class="off" id="say" aria-live="polite"></span>
 </section>`
+
+// Stands in for words that haven't come yet: as tall as a capital, on the same line as the words will be, so nothing
+// moves when they do. It's styled here because the number's is in the page itself. It breathes for half a minute, then rests.
+function bar(width) {
+  const span = make('span', { ariaHidden: 'true' })
+  Object.assign(span.style, { display: 'inline-block', width, maxWidth: '100%', height: '.72em', borderRadius: '.2em', background: 'var(--empty)' })
+  if (!matchMedia('(prefers-reduced-motion:reduce)').matches) span.animate({ opacity: [1, .6, 1] }, { duration: 1800, iterations: 17, easing: 'ease-in-out' })
+  return span
+}
 
 class Gents extends HTMLElement {
   #state; #shows; #skew = 0; #sums; #used; #worth; #map; #tool; #picked = null; #weeks; #fitted; #lost = 0
@@ -105,7 +116,8 @@ class Gents extends HTMLElement {
       this.#pick(Math.min(last, Math.max(0, this.#picked == null ? last : this.#picked + step)))
       this.$('#say').textContent = `${this.total.textContent} ${this.$('#caption').textContent}`
     })
-    const resized = new ResizeObserver(() => this.#state && this.#render())
+    if (!this.#state) this.#wait()
+    const resized = new ResizeObserver(() => (this.#state ? this.#render() : this.#blank()))
     document.fonts?.ready.then(() => { this.#fitted = null; if (this.#state) this.#render() })
     resized.observe(this)
     const clock = setInterval(() => this.#state && this.#now(), 15_000)
@@ -128,6 +140,37 @@ class Gents extends HTMLElement {
     }
     start()
     this.#stops.push(() => { over = true; clearTimeout(timer); ws.close() })
+  }
+
+  // Until the first numbers come, show where everything will be.
+  #wait() {
+    const section = this.$('section')
+    section.className = 'loading'
+    section.ariaBusy = 'true'
+    this.$('.dots').append(make('i', {}))
+    this.$('#agents').append(bar('8em'))
+    if (!this.total.textContent.trim()) this.total.replaceChildren(bar('6.5em'))
+    this.$('#caption').append(bar('13em'))
+    this.$('.tools').append(...['5.5em', '6em'].map(width => {
+      const b = make('button', { disabled: true })
+      b.append(bar(width))
+      return b
+    }))
+    this.#blank()
+  }
+
+  #blank() {
+    this.#place()
+    this.#grid(heat({ days: {}, today: new Date().toLocaleDateString('en-CA') }, this.#span()))
+    this.$('.map').setAttribute('aria-label', 'Loading')
+  }
+
+  #arrived() {
+    const section = this.$('section')
+    if (!section.className) return
+    section.className = ''
+    section.ariaBusy = null
+    this.$('.tools').replaceChildren()
   }
 
   /** Takes a whole state, or a later one holding only the days that changed. */
@@ -155,6 +198,7 @@ class Gents extends HTMLElement {
   #live() { return !this.#state.delay && (!this.#lost || Date.now() - this.#lost < 60_000) }
 
   #render() {
+    this.#arrived()
     this.#shows = measure(this.#seen, this.getAttribute('show'))
     this.#used = totals(this.#state)
     this.#worth = totals({ days: this.#seen.cost ?? {} })
@@ -170,15 +214,19 @@ class Gents extends HTMLElement {
       this.#shown = this.#from
       this.#began = performance.now()
     }
-    // The name sits in the corner, or at the very end when everything is centred.
-    const top = this.$('.top'), corner = /^(|start|left)$/.test(getComputedStyle(this).getPropertyValue('--align').trim())
-    top.classList.toggle('wide', !corner)
-    const place = corner ? top : this.$('section'), name = this.$('.brand')
-    if (name.parentNode !== place) place.append(name)
+    this.#place()
     this.#now()
     this.#tools()
     this.#days()
     this.#headline()
+  }
+
+  // The name sits in the corner, or at the very end when everything is centred.
+  #place() {
+    const top = this.$('.top'), corner = /^(|start|left)$/.test(getComputedStyle(this).getPropertyValue('--align').trim())
+    top.classList.toggle('wide', !corner)
+    const place = corner ? top : this.$('section'), name = this.$('.brand')
+    if (name.parentNode !== place) place.append(name)
   }
 
   #now() {
@@ -264,25 +312,32 @@ class Gents extends HTMLElement {
     row.classList.toggle('picked', !!this.#tool)
   }
 
-  #days() {
-    // Squares keep to the size of the text, so the width decides how many weeks fit.
-    const box = this.$('.map'), style = getComputedStyle(box)
+  // Squares keep to the size of the text, so the width decides how many weeks fit.
+  #span() {
+    const style = getComputedStyle(this.$('.map'))
     const cell = parseFloat(style.gridAutoColumns), gap = parseFloat(style.columnGap)
     const fit = Math.max(4, Math.floor((this.$('section').clientWidth + gap) / (cell + gap)))
-    const weeks = Math.min(fit, Math.max(1, Math.trunc(this.getAttribute('weeks')) || 53))
-    const map = this.#map = heat(this.#shows, { tool: this.#tool, weeks, sunday: this.getAttribute('week-start') === 'sunday' })
+    return { weeks: Math.min(fit, Math.max(1, Math.trunc(this.getAttribute('weeks')) || 53)), sunday: this.getAttribute('week-start') === 'sunday' }
+  }
+
+  // A square for each day and the months under them. They're only made again when the days change.
+  #grid(map) {
     const id = map.cells[0].day + map.cells.length
-    if (this.#weeks !== id) {
-      this.#weeks = id
-      this.#picked = null
-      box.replaceChildren(...map.cells.map(() => make('i', {})))
-      this.$('.months').replaceChildren(...map.months.map(m => {
-        const span = make('span', {})
-        span.append(make('small', { textContent: m.name }))
-        span.style.left = `calc(${m.week} * (var(--cell) + var(--gap)))`
-        return span
-      }))
-    }
+    if (this.#weeks === id) return
+    this.#weeks = id
+    this.#picked = null
+    this.$('.map').replaceChildren(...map.cells.map(() => make('i', {})))
+    this.$('.months').replaceChildren(...map.months.map(m => {
+      const span = make('span', {})
+      span.append(make('small', { textContent: m.name }))
+      span.style.left = `calc(${m.week} * (var(--cell) + var(--gap)))`
+      return span
+    }))
+  }
+
+  #days() {
+    const box = this.$('.map'), map = this.#map = heat(this.#shows, { tool: this.#tool, ...this.#span() })
+    this.#grid(map)
     map.cells.forEach((c, i) => { box.children[i].className = `l${c.level}${i === this.#picked ? ' on' : ''}` })
     const best = map.cells.reduce((a, b) => (b.n > a.n ? b : a))
     box.setAttribute('aria-label', `${this.#shows.dollars ? 'Cost' : 'Tokens'} per day. ${plural(map.cells.filter(c => c.n).length, 'active day')}, the biggest ${date(best.day, { month: 'long', day: 'numeric' })} with ${this.#say(best.n)}. Use the arrow keys to read each day.`)
